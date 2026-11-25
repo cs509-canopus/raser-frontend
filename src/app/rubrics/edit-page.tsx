@@ -47,7 +47,7 @@ export function RubricEditPage() {
 
       try {
         const response = await backend.post("/rubrics", {
-          name: "Untitled Rubric",
+          title: "Untitled Rubric",
           highQualityThreshold: 85,
           lowQualityThreshold: 50,
         });
@@ -599,11 +599,7 @@ function QuestionCard({
           <Textarea
             key={index}
             label={`Score ${index + 1}`}
-            value={
-              editedQuestion.scoreExplanations
-                ? editedQuestion.scoreExplanations[index]
-                : ""
-            }
+            value={editedQuestion.scoreExplanations?.[index] ?? ""}
             onChange={(event) => {
               const explanations = [
                 ...(editedQuestion.scoreExplanations ?? []),
