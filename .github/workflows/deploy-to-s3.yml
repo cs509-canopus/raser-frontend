@@ -1,0 +1,99 @@
+# Builds the website and uploads it to S3.
+#
+# Runs on every new commit to staging or main:
+#   - staging -> s3://raser-cs509-canopus-staging
+#   - main    -> s3://raser-cs509-canopus-production
+#
+# It first runs the PR checks (pr-checks.yml); the site is only deployed if they pass.
+name: Deploy to S3
+
+on:
+  push:
+    branches: [staging, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-to-s3-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    name: Checks
+    uses: ./.github/workflows/pr-checks.yml
+    permissions:
+      contents: read
+      pull-requests: read
+
+  deploy:
+    name: Build & upload
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      BUCKET: raser-cs509-canopus-${{ github.ref_name == 'main' && 'production' || 'staging' }}
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Next.js build cache. Restores the most recent cache for the same dependencies,
+      # so only changed pages need to be rebuilt.
+      - name: Restore Next.js build cache
+        uses: actions/cache@v5
+        with:
+          path: .next/cache
+          key: nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/**', 'public/**', 'next.config.ts') }}
+          restore-keys: |
+            nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+
+      - name: Build
+        env:
+          NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL }}
+          NEXT_PUBLIC_USER_POOL_ID: ${{ vars.NEXT_PUBLIC_USER_POOL_ID }}
+          NEXT_PUBLIC_USER_POOL_CLIENT_ID: ${{ vars.NEXT_PUBLIC_USER_POOL_CLIENT_ID }}
+        run: npm run build # static export to out/
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          role-session-name: raser-deploy-${{ github.run_id }}
+
+      - name: Upload to S3
+        run: |
+          set -euo pipefail
+          # Files under _next/static have content hashes in their names, so they never
+          # change and browsers can cache them forever.
+          aws s3 sync out/_next/static "s3://$BUCKET/_next/static" \
+            --cache-control "public, max-age=31536000, immutable"
+          # Everything else (HTML, etc.) must be re-checked on every visit so users get
+          # the new version right away. --delete removes files no longer in the build.
+          aws s3 sync out/ "s3://$BUCKET" \
+            --exclude "_next/static/*" \
+            --cache-control "public, max-age=0, must-revalidate" \
+            --delete
+          echo "Deployed ${GITHUB_SHA::7} to s3://$BUCKET"
+
+      - name: Invalidate CloudFront cache
+        env:
+          DISTRIBUTION_ID: ${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id "$DISTRIBUTION_ID" \
+            --paths "/*"

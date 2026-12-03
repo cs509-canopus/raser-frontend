@@ -4,8 +4,7 @@ import styles from "./page.module.css";
 import { Suspense, useState, useEffect } from "react";
 import { backend } from "@/axios-client";
 import { AxiosError } from "axios";
-import { Journal, ErrorResponse, JournalSummary } from "@/types";
-import { HiOutlineInformationCircle } from "react-icons/hi2";
+import { ErrorResponse, JournalSummary } from "@/types";
 import {
   Container,
   SimpleGrid,
@@ -41,7 +40,9 @@ function JournalEditorView() {
     let cancelled = false;
     const fetchJournals = async () => {
       try {
-        const journalResponse = await backend.get<{ journals: JournalSummary[] }>( // journal summary
+        const journalResponse = await backend.get<{
+          journals: JournalSummary[];
+        }>( // journal summary
           `/journals`,
         );
         console.log(
@@ -69,25 +70,30 @@ function JournalEditorView() {
   }, []);
 
   // add journal function for modal
-  async function addJournal(newJournal: NewJournal): Promise<string | undefined> {
+  async function addJournal(
+    newJournal: NewJournal,
+  ): Promise<string | undefined> {
     try {
       // journal add request
       const req = await backend.post<JournalSummary>(`/journals`, newJournal);
 
       // add new journal to list
-      setJournals((prev) => [...prev, {
-        id: req.data.id,
-        name: req.data.name,
-        description: req.data.description,
-        coverImage: req.data.coverImage,
-        issueCount: req.data.issueCount,
-        // name: req.data.name,
-        // description: req.data.description,
-        // websiteUrl: req.data.websiteUrl,
-        // coverImage: req.data.coverImage,
-        // createdAt: req.data.createdAt,
-        // issues: req.data.issues,
-      }]);
+      setJournals((prev) => [
+        ...prev,
+        {
+          id: req.data.id,
+          name: req.data.name,
+          description: req.data.description,
+          coverImage: req.data.coverImage,
+          issueCount: req.data.issueCount,
+          // name: req.data.name,
+          // description: req.data.description,
+          // websiteUrl: req.data.websiteUrl,
+          // coverImage: req.data.coverImage,
+          // createdAt: req.data.createdAt,
+          // issues: req.data.issues,
+        },
+      ]);
     } catch (e) {
       if (e instanceof AxiosError && e.response) {
         return e.response.data.error;
@@ -105,9 +111,9 @@ function JournalEditorView() {
     backend
       .post(`/journals/${journal.id}/withdraw`)
       .then(() => {
-        setJournals((prev) => prev.filter((j) => j.id !== journal.id),);
-          // Reload the page, which will bring them to JournalNotFound
-          // window.location.reload());
+        setJournals((prev) => prev.filter((j) => j.id !== journal.id));
+        // Reload the page, which will bring them to JournalNotFound
+        // window.location.reload());
       })
       .catch((err) => {
         console.log(`Error on POST /journals/${journal.id}/withdraw`, err);
@@ -123,8 +129,9 @@ function JournalEditorView() {
       return (
         <Container className={styles.container} fluid>
           <Text className={styles.text}>
-            You haven't added any journals yet. Click the "Add journal" button
-            to get started.
+            {
+              'You haven\'t added any journals yet. Click the "Add journal" button to get started'
+            }
           </Text>
         </Container>
       );
@@ -150,12 +157,12 @@ function JournalEditorView() {
   function JournalCard({ journal, onWithdraw }: JournalCardProps) {
     // const issueCount = journal.issues.length;
     // TODO: only allow withdraws for journals with papers that have no reviewers assigned -> iteration 2
-    const canWithdraw = true;
+    const canWithdraw = true; // eslint-disable-line @typescript-eslint/no-unused-vars
 
     return (
       <Container className={styles.container} fluid w="100%">
         <div>
-          {journal.coverImage ? (
+          {journal.coverImage /* eslint-disable-next-line @next/next/no-img-element */ ? (
             <img src={journal.coverImage} alt={`${journal.name} logo`} />
           ) : (
             <span>{journal.name.charAt(0).toUpperCase()}</span>
@@ -201,8 +208,9 @@ function JournalEditorView() {
               Your Journals
             </Title>
             <Text className={styles.text}>
-              Add the journals you edit, open one to manage its issues and
-              papers, or withdraw a journal's registration.
+              {
+                "Add the journals you edit, open one to manage its issues and papers, or withdraw a journal's registration."
+              }
             </Text>
           </Stack>
           <Button
@@ -292,7 +300,7 @@ function AddJournalModal({ opened, onClose, onSubmit }: AddJournalModalProps) {
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
-    
+
     // name sure 'name' field is filled out
     const nameTrimmed = name.trim();
     if (!nameTrimmed) return;

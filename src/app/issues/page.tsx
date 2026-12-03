@@ -14,7 +14,6 @@ import {
   Text,
   TextInput,
   Title,
-  Tooltip,
 } from "@mantine/core";
 import { DateInput } from "@mantine/dates";
 import { useForm } from "@mantine/form";
@@ -32,7 +31,6 @@ import {
 } from "@/lib/papers-api";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { getJournal } from "@/lib/journals-api";
-import { AxiosError } from "axios";
 
 type IssuePaper = Pick<PaperView, "paperID" | "title" | "authors">;
 
@@ -99,6 +97,7 @@ function IssueDetail() {
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [issueId]);
 
   const form = useForm({
