@@ -27,3 +27,15 @@ is discouraged from merging the branch. This script does not change any code, it
 checks it, so if there are errors, you need to fix them yourself and push to the branch
 again.
 
+## Delete old branches
+
+The **Delete old branches** script (`delete-old-branches.yml`) deletes all development
+branches that have been inactive for over 2 weeks and have been merged or closed already.
+This script runs every day at 9am EST, and it can also be manually triggered from the
+GitHub "Actions" page. It has a single job `delete` which is a shell script that deletes
+inactive branches (satisfying the deletion criteria) using the `gh` CLI.
+
+This script also has a dry run mode, which can be triggered from the GitHub "Actions"
+page, which will branches to-be-deleted without actually deleting anything.
+
+
