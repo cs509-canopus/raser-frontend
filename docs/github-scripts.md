@@ -38,4 +38,32 @@ inactive branches (satisfying the deletion criteria) using the `gh` CLI.
 This script also has a dry run mode, which can be triggered from the GitHub "Actions"
 page, which will branches to-be-deleted without actually deleting anything.
 
+## Deploy to S3
+
+The **Deploy to S3** script (`deploy-to-s3.yml`) deploys the website whenever a new
+commit lands on `staging` or `main` (usually from merging a pull request). Commits to
+`staging` are deployed to the `raser-cs509-canopus-staging` bucket, and commits to `main`
+are deployed to the `raser-cs509-canopus-production` bucket. It has 2 jobs, `checks` and
+`deploy`.
+
+The `checks` job simply runs the _PR checks_ script to make sure all the code meets
+standards before deploying.
+
+The `deploy` job:
+- Builds the website (`npm run build`), reusing the Next.js build cache from previous runs
+- Uploads the built files in `out/` to the S3 bucket with the `aws` CLI, deleting files
+  that are no longer part of the website
+- Invalidates the CloudFront cache (`aws cloudfront create-invalidation`) so visitors get
+  the new files right away
+
+This script needs some setup on GitHub under Settings > Environments. Create a `staging`
+and a `production` environment, and give each one:
+- Variables `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_USER_POOL_ID` and
+  `NEXT_PUBLIC_USER_POOL_CLIENT_ID`, which are built into the website
+- Variable `CLOUDFRONT_DISTRIBUTION_ID`, the ID of the CloudFront distribution in front
+  of that environment's bucket
+- Optionally, a variable `AWS_REGION` (defaults to `us-east-1`)
+
+On GitHub, create an environment variable `AWS_DEPLOY_ROLE_ARN` to store the IAM role ARN.
+See Repo Settings > Secrets and Variables > Actions > Variables. 
 
