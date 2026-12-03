@@ -4,8 +4,7 @@ import styles from "./page.module.css";
 import { Suspense, useState, useEffect } from "react";
 import { backend } from "@/axios-client";
 import { AxiosError } from "axios";
-import { Journal, ErrorResponse, JournalSummary } from "@/types";
-import { HiOutlineInformationCircle } from "react-icons/hi2";
+import { ErrorResponse, JournalSummary } from "@/types";
 import {
   Container,
   SimpleGrid,
@@ -130,8 +129,9 @@ function JournalEditorView() {
       return (
         <Container className={styles.container} fluid>
           <Text className={styles.text}>
-            You haven't added any journals yet. Click the "Add journal" button
-            to get started.
+            {
+              'You haven\'t added any journals yet. Click the "Add journal" button to get started'
+            }
           </Text>
         </Container>
       );
@@ -157,12 +157,12 @@ function JournalEditorView() {
   function JournalCard({ journal, onWithdraw }: JournalCardProps) {
     // const issueCount = journal.issues.length;
     // TODO: only allow withdraws for journals with papers that have no reviewers assigned -> iteration 2
-    const canWithdraw = true;
+    const canWithdraw = true; // eslint-disable-line @typescript-eslint/no-unused-vars
 
     return (
       <Container className={styles.container} fluid w="100%">
         <div>
-          {journal.coverImage ? (
+          {journal.coverImage /* eslint-disable-next-line @next/next/no-img-element */ ? (
             <img src={journal.coverImage} alt={`${journal.name} logo`} />
           ) : (
             <span>{journal.name.charAt(0).toUpperCase()}</span>
@@ -208,8 +208,9 @@ function JournalEditorView() {
               Your Journals
             </Title>
             <Text className={styles.text}>
-              Add the journals you edit, open one to manage its issues and
-              papers, or withdraw a journal's registration.
+              {
+                "Add the journals you edit, open one to manage its issues and papers, or withdraw a journal's registration."
+              }
             </Text>
           </Stack>
           <Button

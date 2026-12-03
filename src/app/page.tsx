@@ -2,7 +2,6 @@
 import styles from "./page.module.css";
 import RubricDesignerDashboard from "./RubricDesignerDashboard";
 import JournalEditorDashboard from "./JournalEditorDashboard";
-import RootLayout from "./layout";
 import { useEffect, useState } from "react";
 import { getCurrentUserRole } from "@/lib/auth/role";
 import { Button, Flex } from "@mantine/core";
