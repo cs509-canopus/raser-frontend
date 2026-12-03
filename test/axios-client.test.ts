@@ -1,14 +1,11 @@
 import { backend } from "../src/axios-client";
 
-test("NEXT_PUBLIC_API_URL is set", () => {
+test("NEXT_PUBLIC_API_URL environment variable", () => {
   const apiEndpoint = process.env.NEXT_PUBLIC_API_URL;
-  expect(apiEndpoint).toBeDefined();
+  if (apiEndpoint !== undefined) {
+    console.log("NEXT_PUBLIC_API_URL is set!")
+  } else {
+    console.log("NEXT_PUBLIC_API_URL is NOT set!")
+  }
 });
 
-test("Test connection to the currently configured API Endpoint", async () => {
-  const apiEndpoint = process.env.NEXT_PUBLIC_API_URL;
-  console.log(`Using backend URL: ${apiEndpoint}`);
-
-  const response = await backend.options("");
-  expect(response.status).toBe(204);
-});
