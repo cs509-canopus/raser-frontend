@@ -5,9 +5,9 @@ const nextConfig: NextConfig = {
   reactCompiler: true,
   output: "export",
   trailingSlash: true, // emits out/journal/index.html instead of out/journal.html
-  typescript: {
-    ignoreBuildErrors: true,
-  },
+  // typescript: {
+  //   ignoreBuildErrors: true,
+  // },
 };
 
 export default nextConfig;

@@ -582,7 +582,7 @@ function QuestionCard({
 
         <Textarea
           label="Question"
-          value={editedQuestion.question}
+          value={editedQuestion.question ?? ""}
           onChange={(event) =>
             setEditedQuestion({
               ...editedQuestion,
@@ -599,15 +599,20 @@ function QuestionCard({
           <Textarea
             key={index}
             label={`Score ${index + 1}`}
-            value={editedQuestion.scoreExplanations[index] ?? ""}
+            value={editedQuestion.scoreExplanations ? editedQuestion.scoreExplanations[index] : ""}
             onChange={(event) => {
-              const explanations = [...editedQuestion.scoreExplanations];
-
+              const explanations = [...(editedQuestion.scoreExplanations ?? [])];
               explanations[index] = event.currentTarget.value;
+
+              // Put explanations into string of form "5 = ...; 4 = ...; 3 = ...; 2 = ...; 1 = ..."
+              const explanationString = explanations
+                .map((question, idx) => `${idx+1} = ${question}`)
+                .reverse()
+                .join("; ")
 
               setEditedQuestion({
                 ...editedQuestion,
-                scoreExplanations: explanations,
+                scoreExplanations: explanationString,
               });
             }}
           />
