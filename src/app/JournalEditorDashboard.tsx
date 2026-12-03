@@ -41,7 +41,9 @@ function JournalEditorView() {
     let cancelled = false;
     const fetchJournals = async () => {
       try {
-        const journalResponse = await backend.get<{ journals: JournalSummary[] }>( // journal summary
+        const journalResponse = await backend.get<{
+          journals: JournalSummary[];
+        }>( // journal summary
           `/journals`,
         );
         console.log(
@@ -69,25 +71,30 @@ function JournalEditorView() {
   }, []);
 
   // add journal function for modal
-  async function addJournal(newJournal: NewJournal): Promise<string | undefined> {
+  async function addJournal(
+    newJournal: NewJournal,
+  ): Promise<string | undefined> {
     try {
       // journal add request
       const req = await backend.post<JournalSummary>(`/journals`, newJournal);
 
       // add new journal to list
-      setJournals((prev) => [...prev, {
-        id: req.data.id,
-        name: req.data.name,
-        description: req.data.description,
-        coverImage: req.data.coverImage,
-        issueCount: req.data.issueCount,
-        // name: req.data.name,
-        // description: req.data.description,
-        // websiteUrl: req.data.websiteUrl,
-        // coverImage: req.data.coverImage,
-        // createdAt: req.data.createdAt,
-        // issues: req.data.issues,
-      }]);
+      setJournals((prev) => [
+        ...prev,
+        {
+          id: req.data.id,
+          name: req.data.name,
+          description: req.data.description,
+          coverImage: req.data.coverImage,
+          issueCount: req.data.issueCount,
+          // name: req.data.name,
+          // description: req.data.description,
+          // websiteUrl: req.data.websiteUrl,
+          // coverImage: req.data.coverImage,
+          // createdAt: req.data.createdAt,
+          // issues: req.data.issues,
+        },
+      ]);
     } catch (e) {
       if (e instanceof AxiosError && e.response) {
         return e.response.data.error;
@@ -105,9 +112,9 @@ function JournalEditorView() {
     backend
       .post(`/journals/${journal.id}/withdraw`)
       .then(() => {
-        setJournals((prev) => prev.filter((j) => j.id !== journal.id),);
-          // Reload the page, which will bring them to JournalNotFound
-          // window.location.reload());
+        setJournals((prev) => prev.filter((j) => j.id !== journal.id));
+        // Reload the page, which will bring them to JournalNotFound
+        // window.location.reload());
       })
       .catch((err) => {
         console.log(`Error on POST /journals/${journal.id}/withdraw`, err);
@@ -292,7 +299,7 @@ function AddJournalModal({ opened, onClose, onSubmit }: AddJournalModalProps) {
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
-    
+
     // name sure 'name' field is filled out
     const nameTrimmed = name.trim();
     if (!nameTrimmed) return;

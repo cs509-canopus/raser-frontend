@@ -93,11 +93,11 @@ export async function deprecateRubric(
 ): Promise<Result<DeprecateRubricResult>> {
   return request<DeprecateRubricResult>(
     "POST",
-    `/rubrics/${rubricID}/deprecate`, {
-    body: {
-      replacementID: replacementID,
-    }
-  }
+    `/rubrics/${rubricID}/deprecate`,
+    {
+      body: {
+        replacementID: replacementID,
+      },
+    },
   );
 }
-

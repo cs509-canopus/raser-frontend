@@ -6,7 +6,6 @@ export interface JournalSummary {
   issueCount: number;
 }
 
-
 /**
  * Response body for GetJournal lambda function at GET /journals/{journalID} on HTTP 200
  */
@@ -46,7 +45,7 @@ export interface Rubric {
 }
 
 /**
- * 
+ *
  */
 export interface RubricQuestion {
   section: number;
@@ -74,4 +73,3 @@ export interface FullRubric {
 export interface ErrorResponse {
   error: string;
 }
-

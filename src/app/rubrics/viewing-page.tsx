@@ -71,7 +71,7 @@ export function RubricViewingPage({
             Rubrics
           </Anchor>
           <Anchor href={`/rubrics/?id=${rubric.rubricID}`} c="dark" key={0}>
-          {rubric.title}
+            {rubric.title}
           </Anchor>
         </Breadcrumbs>
         <TitleRow
