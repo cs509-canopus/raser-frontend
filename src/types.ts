@@ -28,7 +28,22 @@ export interface Issue {
   volumeNumber: number;
   issueNumber: number;
   createdAt: Date;
-  papers: string[];
+  papers: { id: string }[];
+}
+
+/**
+ * Response body for GetPaper lambda function at GET /papers/{paperID} on HTTP 200
+ */
+export interface Paper {
+  journalID: string;
+  issueID: string;
+  paperID: string;
+  title: string;
+  isClosed: boolean;
+  authors: string[];
+  publicationDate: string | null;
+  paperUrl: string | null;
+  reviews: string[];
 }
 
 /**

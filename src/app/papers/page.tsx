@@ -14,12 +14,8 @@ import {
   Title,
 } from "@mantine/core";
 import dayjs from "dayjs";
-import {
-  closePaper,
-  getPaper,
-  type PaperView,
-  PapersApiError,
-} from "@/lib/papers-api";
+import { Paper } from "@/types";
+import { closePaper, getPaper } from "@/lib/papers-api";
 import { getIssue } from "@/lib/issues-api";
 import { getJournal } from "@/lib/journals-api";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
@@ -34,7 +30,7 @@ export default function PaperPage() {
 
 function PaperDetail() {
   const paperId = useSearchParams().get("id") ?? "";
-  const [paper, setPaper] = useState<PaperView | null>(null);
+  const [paper, setPaper] = useState<Paper | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [closing, setClosing] = useState(false);
   const [closed, setClosed] = useState(false);
@@ -43,33 +39,33 @@ function PaperDetail() {
 
   useEffect(() => {
     let cancelled = false;
-    getPaper(paperId)
-      .then((p) => {
-        if (cancelled) return;
-        setPaper(p);
-        setClosed(p.isClosed);
 
-        getIssue(p.issueID).then(async (res) => {
-          if (cancelled) return;
-          if (res.error) return;
-          setIssueLabel(
-            `Vol. ${res.result.volumeNumber}, No. ${res.result.issueNumber}`,
-          );
-        });
+    const fetchAllData = async () => {
+      // Get paper info
+      const { result, error } = await getPaper(paperId);
+      if (error) {
+        if (!cancelled) setError("data" in error ? error.data : error.cause);
+        return;
+      }
+      if (cancelled) return;
+      setPaper(result);
+      setClosed(result.isClosed);
 
-        // Fetch the parent journal
-        getJournal(p.journalID).then(async (res) => {
-          if (cancelled) return;
-          if (res.error) return;
-          setJournalName(res.result.name);
-        });
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return;
-        setError(
-          err instanceof PapersApiError ? err.message : "Failed to load paper",
-        );
+      // Fetch the parent issue
+      getIssue(result.issueID).then(({ result: issue, error }) => {
+        if (cancelled || error) return;
+        setIssueLabel(`Vol. ${issue.volumeNumber}, No. ${issue.issueNumber}`);
       });
+
+      // Fetch the parent journal
+      getJournal(result.journalID).then(({ result: journal, error }) => {
+        if (cancelled || error) return;
+        setJournalName(journal.name);
+      });
+    };
+
+    fetchAllData();
+
     return () => {
       cancelled = true;
     };
@@ -78,16 +74,14 @@ function PaperDetail() {
   async function handleClose() {
     setClosing(true);
     setError(null);
-    try {
-      await closePaper(paperId);
-      setClosed(true);
-    } catch (err) {
-      setError(
-        err instanceof PapersApiError ? err.message : "Failed to close paper",
-      );
-    } finally {
-      setClosing(false);
+    const { error } = await closePaper(paperId);
+    setClosing(false);
+    if (error) {
+      setError("data" in error ? error.data : error.cause);
+      return;
     }
+
+    setClosed(true);
   }
 
   if (error && !paper) {
@@ -109,7 +103,6 @@ function PaperDetail() {
   const title = paper.title?.trim() || `Paper ${paper.paperID}`;
   const pdfUrl = paper.paperUrl?.trim() || null;
   const publicationDate = formatPublicationDate(paper.publicationDate);
-  // authors undefined until backend #49 is deployed
   const authors = paper.authors
     ? paper.authors.join(", ") || "No authors listed"
     : null;
