@@ -7,8 +7,10 @@ import {
   Button,
   Group,
   Loader,
+  Paper as MantinePaper,
   Stack,
   Text,
+  TextInput,
   Title,
 } from "@mantine/core";
 import dayjs from "dayjs";
@@ -19,6 +21,8 @@ import { getJournal } from "@/lib/journals-api";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { useDisclosure } from "@mantine/hooks";
 import { ConfirmationModal } from "@/components/ConfirmationModal";
+import { DateInput } from "@mantine/dates";
+import { CiCalendar, CiMail, CiUser } from "react-icons/ci";
 
 export default function PaperPage() {
   return (
@@ -149,6 +153,10 @@ function PaperDetail() {
           {error}
         </Text>
       )}
+
+      <MantinePaper shadow="xs" withBorder p="xl">
+        <AssignReviewer />
+      </MantinePaper>
     </Stack>
   );
 }
@@ -247,6 +255,82 @@ function PaperStatusBubble({ status }: { status: PaperStatus | null }) {
     case null:
       return <></>;
   }
+}
+
+interface AssignReviewerProps {}
+
+function AssignReviewer({}) {
+  const [deadlineValue, setDeadlineValue] = useState("");
+  const [reviewerNameValue, setReviewerNameValue] = useState("");
+  const [reviewerEmailValue, setReviewerEmailValue] = useState("");
+  const [isAssigning, setIsAssigning] = useState(false);
+
+  async function handleSubmit(event: React.SubmitEvent<HTMLFormElement>) {
+    // Prevent page reload
+    event.preventDefault();
+
+    // Disable assign button while in progress
+    setIsAssigning(true);
+
+    // Disable assign button while in progress
+    setIsAssigning(false);
+  }
+
+  return (
+    <Stack>
+      <Stack gap={0}>
+        <Title order={4}>Assign Reviewer</Title>
+        <Text>
+          A paper can have any number of reviewers. Each reviewer fills in their
+          own copy of the chosen rubric. The name is optional and only helps you
+          tell their links apart.
+        </Text>
+      </Stack>
+      <form onSubmit={handleSubmit}>
+        <Group>
+          {/* TODO: replace with rubric selector */}
+          <TextInput
+            radius="sm"
+            label="Rubric"
+            required
+            style={{ flex: 1, minWidth: 0 }}
+          />
+          <DateInput
+            radius="sm"
+            label="Deadline"
+            required
+            valueFormat="YYYY-MM-DD"
+            leftSection={<CiCalendar />}
+            value={deadlineValue}
+            onChange={(event) => setDeadlineValue(event ?? "")}
+          />
+          <TextInput
+            radius="sm"
+            label="Reviewer name"
+            leftSection={<CiUser />}
+            value={reviewerNameValue}
+            onChange={(event) => setReviewerNameValue(event.target.value)}
+          />
+          <TextInput
+            radius="sm"
+            label="Reviewer email"
+            leftSection={<CiMail />}
+            value={reviewerEmailValue}
+            onChange={(event) => setReviewerEmailValue(event.target.value)}
+          />
+          <Button
+            variant="filled"
+            color="dark"
+            mt="auto"
+            type="submit"
+            disabled={isAssigning}
+          >
+            {isAssigning ? "Assigning..." : "Assign review"}
+          </Button>
+        </Group>
+      </form>
+    </Stack>
+  );
 }
 
 // date only, avoids tz shift
