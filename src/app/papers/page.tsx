@@ -5,9 +5,7 @@ import { useSearchParams } from "next/navigation";
 import {
   Badge,
   Button,
-  Card,
   Group,
-  List,
   Loader,
   Stack,
   Text,
@@ -19,6 +17,8 @@ import { closePaper, getPaper } from "@/lib/papers-api";
 import { getIssue } from "@/lib/issues-api";
 import { getJournal } from "@/lib/journals-api";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
+import { useDisclosure } from "@mantine/hooks";
+import { ConfirmationModal } from "@/components/ConfirmationModal";
 
 export default function PaperPage() {
   return (
@@ -104,9 +104,14 @@ function PaperDetail() {
   const pdfUrl = paper.paperUrl?.trim() || null;
   const publicationDate = formatPublicationDate(paper.publicationDate);
   const authors = paper.authors
-    ? paper.authors.join(", ") || "No authors listed"
-    : null;
-  const details = [authors, publicationDate].filter(Boolean).join(" · ");
+    ? paper.authors.join(", ")
+    : "No authors listed";
+  const status =
+    paper.reviews.length === 0
+      ? "active"
+      : paper.isClosed
+        ? "closed"
+        : "under-review";
 
   const breadcrumbParts = [
     {
@@ -127,65 +132,121 @@ function PaperDetail() {
   ];
 
   return (
-    <Stack p="lg" maw={960}>
+    <Stack p="lg">
       <Breadcrumbs parts={breadcrumbParts} />
-      <Card withBorder padding="lg" radius="md">
-        <Group justify="space-between" align="flex-start" wrap="nowrap">
-          <Stack gap={4}>
-            <Group gap="sm" align="center">
-              <Title order={2}>{title}</Title>
-              <Badge variant="light" color={closed ? "red" : "green"}>
-                {closed ? "Closed" : "Active"}
-              </Badge>
-            </Group>
-            {details && (
-              <Text size="sm" c="dimmed">
-                {details}
-              </Text>
-            )}
-          </Stack>
 
-          <Group gap="sm" wrap="nowrap">
-            {pdfUrl && (
-              <Button
-                component="a"
-                href={pdfUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                variant="default"
-              >
-                Preview PDF
-              </Button>
-            )}
-            <Button
-              color="red"
-              variant="outline"
-              disabled={closed}
-              loading={closing}
-              onClick={handleClose}
-            >
-              {closed ? "Closed" : "Close paper"}
-            </Button>
-          </Group>
-        </Group>
+      <TitleRow
+        paperTitle={title}
+        authors={authors}
+        publicationDate={publicationDate ?? undefined}
+        pdfUrl={pdfUrl ?? undefined}
+        status={status}
+        handleClosePaper={handleClose}
+      />
 
-        <List mt="md" spacing="xs" size="sm">
-          <List.Item>Issue: {paper.issueID}</List.Item>
-          <List.Item>Journal: {paper.journalID}</List.Item>
-          <List.Item>
-            Reviews:{" "}
-            {paper.reviews.length > 0 ? paper.reviews.join(", ") : "None yet"}
-          </List.Item>
-        </List>
-
-        {error && (
-          <Text c="red" size="sm" mt="sm">
-            {error}
-          </Text>
-        )}
-      </Card>
+      {error && (
+        <Text c="red" size="sm" mt="sm">
+          {error}
+        </Text>
+      )}
     </Stack>
   );
+}
+
+type PaperStatus = "active" | "under-review" | "closed";
+
+interface TitleRowProps {
+  paperTitle: string;
+  authors: string;
+  publicationDate?: string;
+  pdfUrl?: string;
+  status: PaperStatus;
+  handleClosePaper?: () => void;
+}
+
+function TitleRow({
+  paperTitle,
+  authors,
+  publicationDate,
+  pdfUrl,
+  status,
+  handleClosePaper,
+}: TitleRowProps) {
+  const [modalOpened, { open: openModal, close: closeModal }] =
+    useDisclosure(false);
+
+  return (
+    <Group justify="space-between" align="center" wrap="nowrap">
+      <Stack gap={4}>
+        <Group>
+          <Title order={2}>{paperTitle}</Title>
+          <PaperStatusBubble status={status} />
+        </Group>
+        <Text size="sm" c="dimmed">
+          {authors}
+          {publicationDate && ` · ${publicationDate}`}
+        </Text>
+      </Stack>
+
+      <Group>
+        {pdfUrl && (
+          <Button
+            component="a"
+            href={pdfUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            variant="default"
+          >
+            Preview PDF
+          </Button>
+        )}
+        <Button
+          variant="outline"
+          color="red"
+          miw="fit-content"
+          onClick={openModal}
+          disabled={handleClosePaper === undefined}
+        >
+          Close Paper
+        </Button>
+      </Group>
+
+      {handleClosePaper !== undefined && (
+        <ConfirmationModal
+          opened={modalOpened}
+          closeModal={closeModal}
+          action={handleClosePaper}
+          infoText="Closing a paper prevents you from assigning any more reviewers. Only do this if you are done requesting reviews for this paper."
+          confirmationText={paperTitle}
+        />
+      )}
+    </Group>
+  );
+}
+
+function PaperStatusBubble({ status }: { status: PaperStatus | null }) {
+  switch (status) {
+    case "active":
+      return (
+        <Badge color="green" variant="light">
+          Active
+        </Badge>
+      );
+    case "under-review":
+      return (
+        <Badge color="blue" variant="light">
+          Under review
+        </Badge>
+      );
+    case "closed":
+      return (
+        <Badge color="gray" variant="light">
+          Closed
+        </Badge>
+      );
+    case null:
+      return <></>;
+  }
 }
 
 // date only, avoids tz shift
