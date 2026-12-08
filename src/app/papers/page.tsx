@@ -9,12 +9,14 @@ import {
   Loader,
   Paper as MantinePaper,
   Stack,
+  Table,
   Text,
   TextInput,
   Title,
 } from "@mantine/core";
 import dayjs from "dayjs";
-import { Paper } from "@/types";
+import { Paper, ReviewStatus, ReviewSummary } from "@/types";
+import Link from "next/link";
 import { closePaper, getPaper } from "@/lib/papers-api";
 import { getIssue } from "@/lib/issues-api";
 import { getJournal } from "@/lib/journals-api";
@@ -24,7 +26,11 @@ import { ConfirmationModal } from "@/components/ConfirmationModal";
 import { ReviewerCredentialsModal } from "@/components/ReviewerCredentialsModal";
 import { DateInput } from "@mantine/dates";
 import { CiCalendar, CiMail, CiUser } from "react-icons/ci";
-import { assignReviewer, type ReviewInfo } from "@/lib/reviews-api";
+import {
+  assignReviewer,
+  unassignReviewer,
+  type ReviewInfo,
+} from "@/lib/reviews-api";
 import { toFieldErrors } from "@/lib/request";
 
 export default function PaperPage() {
@@ -132,10 +138,16 @@ function PaperDetail() {
     }
 
     // Add the new review to the paper
+    const newReview: ReviewSummary = {
+      reviewID: result.reviewID,
+      reviewerName: result.reviewerName,
+      rubricID: result.rubricID,
+      rubricTitle: result.rubricTitle,
+      deadline: reviewInfo.deadline,
+      status: "not-started",
+    };
     setPaper((prev) =>
-      prev === null
-        ? prev
-        : { ...prev, reviews: [...prev.reviews, result.reviewID] },
+      prev === null ? prev : { ...prev, reviews: [...prev.reviews, newReview] },
     );
 
     // Show the review link and PIN
@@ -143,6 +155,27 @@ function PaperDetail() {
 
     // No error
     return undefined;
+  }
+
+  async function handleUnassignReviewer(reviewID: string) {
+    setError(null);
+    const { result, error } = await unassignReviewer(reviewID);
+    if (error) {
+      setError("data" in error ? error.data : error.cause);
+      return;
+    }
+
+    // Remove the review from the paper
+    setPaper((prev) =>
+      prev === null
+        ? prev
+        : {
+            ...prev,
+            reviews: prev.reviews.filter(
+              (review) => review.reviewID !== result.reviewID,
+            ),
+          },
+    );
   }
 
   const title = paper.title?.trim() || `Paper ${paper.paperID}`;
@@ -198,6 +231,23 @@ function PaperDetail() {
       <MantinePaper shadow="xs" withBorder p="xl">
         <AssignReviewer handleAssignReviewer={handleAssignReviewer} />
       </MantinePaper>
+
+      {paper.reviews.length > 0 && (
+        <MantinePaper shadow="xs" withBorder p="xl">
+          <Stack>
+            <Group>
+              <Title order={4}>Reviews</Title>
+              <Badge color="gray" variant="light">
+                {paper.reviews.length}
+              </Badge>
+            </Group>
+            <ReviewTable
+              reviews={paper.reviews}
+              handleUnassignReviewer={handleUnassignReviewer}
+            />
+          </Stack>
+        </MantinePaper>
+      )}
 
       {newReviewer !== null && (
         <ReviewerCredentialsModal
@@ -451,6 +501,129 @@ function AssignReviewer({ handleAssignReviewer }: AssignReviewerProps) {
       </form>
     </Stack>
   );
+}
+
+interface ReviewTableProps {
+  reviews: ReviewSummary[];
+  handleUnassignReviewer: (reviewID: string) => void | Promise<void>;
+}
+
+/**
+ * A table containing each of the reviews in `reviews`.
+ * @prop reviews - the reviews to render, in the order they were assigned
+ * @prop handleUnassignReviewer - called with the review's ID when Unassign is clicked
+ */
+function ReviewTable({ reviews, handleUnassignReviewer }: ReviewTableProps) {
+  const tableRows = reviews.map((review, index) => (
+    <ReviewTableRow
+      key={review.reviewID}
+      review={review}
+      reviewerNumber={index + 1}
+      handleUnassign={() => handleUnassignReviewer(review.reviewID)}
+    />
+  ));
+
+  return (
+    <Table>
+      <Table.Thead
+        style={{
+          backgroundColor:
+            "light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-6))",
+        }}
+      >
+        <Table.Tr>
+          <Table.Th>Reviewer</Table.Th>
+          <Table.Th ta="left">Rubric</Table.Th>
+          <Table.Th ta="left">Deadline</Table.Th>
+          <Table.Th ta="left">Status</Table.Th>
+          <Table.Th ta="right">Action</Table.Th>
+        </Table.Tr>
+      </Table.Thead>
+      <Table.Tbody>{tableRows}</Table.Tbody>
+    </Table>
+  );
+}
+
+function ReviewTableRow({
+  review,
+  reviewerNumber,
+  handleUnassign,
+}: {
+  review: ReviewSummary;
+  reviewerNumber: number;
+  handleUnassign: () => void | Promise<void>;
+}) {
+  const [isUnassigning, setIsUnassigning] = useState(false);
+
+  async function handleClick() {
+    // Disables the unassign button while the review is being unassigned. Prevents
+    // user from sending multiple unassign requests
+    setIsUnassigning(true);
+    await handleUnassign();
+    setIsUnassigning(false);
+  }
+
+  const reviewerName =
+    review.reviewerName?.trim() || `Reviewer ${reviewerNumber} (no name given)`;
+
+  return (
+    <Table.Tr>
+      <Table.Td>{reviewerName}</Table.Td>
+      <Table.Td ta="left">{review.rubricTitle}</Table.Td>
+      <Table.Td ta="left">
+        {formatPublicationDate(review.deadline) ?? "—"}
+      </Table.Td>
+      <Table.Td ta="left">
+        <ReviewStatusBubble status={review.status} />
+      </Table.Td>
+      <Table.Td ta="right">
+        <Group justify="flex-end">
+          <Button
+            variant="outline"
+            color="dark"
+            component={Link}
+            href={`/reviews/?id=${review.reviewID}`}
+            disabled={review.status !== "completed"}
+          >
+            Read review
+          </Button>
+          {review.status === "not-started" && (
+            <Button
+              variant="outline"
+              color="red"
+              disabled={isUnassigning}
+              onClick={handleClick}
+            >
+              Unassign
+            </Button>
+          )}
+        </Group>
+      </Table.Td>
+    </Table.Tr>
+  );
+}
+
+function ReviewStatusBubble({ status }: { status: ReviewStatus }) {
+  switch (status) {
+    case "not-started":
+      return (
+        <Badge color="gray" variant="light">
+          Not started
+        </Badge>
+      );
+    case "in-progress":
+      return (
+        <Badge color="blue" variant="light">
+          In progress
+        </Badge>
+      );
+    case "completed":
+      return (
+        <Badge color="green" variant="light">
+          Completed
+        </Badge>
+      );
+  }
 }
 
 // date only, avoids tz shift

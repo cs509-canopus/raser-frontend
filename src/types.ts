@@ -43,7 +43,22 @@ export interface Paper {
   authors: string[];
   publicationDate: string | null;
   paperUrl: string | null;
-  reviews: string[];
+  reviews: ReviewSummary[];
+}
+
+export type ReviewStatus = "not-started" | "in-progress" | "completed";
+
+/**
+ * Summary of a review assigned to a paper. Element of `reviews` in the GetPaper
+ * response body.
+ */
+export interface ReviewSummary {
+  reviewID: string;
+  reviewerName: string | null;
+  rubricID: string;
+  rubricTitle: string;
+  deadline: string | null; // YYYY-MM-DD
+  status: ReviewStatus;
 }
 
 /**

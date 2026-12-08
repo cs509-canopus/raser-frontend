@@ -10,11 +10,11 @@ export interface ReviewInfo {
 }
 
 interface AssignReviewerResponse {
-  statusCode: number;
   reviewID: string;
   paperID: string;
   rubricID: string;
-  deadline: Date;
+  rubricTitle: string;
+  deadline: string; // ISO timestamp
   pin: string;
   reviewerName: string | null;
   reviewerEmail: string | null;
@@ -27,4 +27,16 @@ export function assignReviewer(
   return request<AssignReviewerResponse>("POST", `/papers/${paperID}/reviews`, {
     body: reviewInfo,
   });
+}
+
+// Unassign reviewer
+
+interface UnassignReviewerResponse {
+  reviewID: string;
+}
+
+export function unassignReviewer(
+  reviewID: string,
+): Promise<Result<UnassignReviewerResponse>> {
+  return request<UnassignReviewerResponse>("DELETE", `/reviews/${reviewID}`);
 }

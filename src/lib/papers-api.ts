@@ -11,7 +11,14 @@ interface GetPaperResponse {
   authors: string[];
   publicationDate: string | null;
   paperUrl: string | null;
-  reviews: string[];
+  reviews: {
+    reviewID: string;
+    reviewerName: string | null;
+    rubricID: string;
+    rubricTitle: string;
+    deadline: string | null; // YYYY-MM-DD
+    status: "not-started" | "in-progress" | "completed";
+  }[];
 }
 
 export function getPaper(paperId: string): Promise<Result<GetPaperResponse>> {
