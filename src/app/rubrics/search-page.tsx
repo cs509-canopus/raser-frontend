@@ -458,7 +458,7 @@ function ResultItem({ rubric, allRubrics, onSelect }: ResultItemProps) {
             variant="filled"
             color="dark"
           >
-            View
+            {status === "draft" ? "Edit" : "View"}
           </Button>
           <Button
             variant="filled"

@@ -39,12 +39,15 @@ export async function listRubrics({
 
 // Get rubric
 
+type RubricStatus = "draft" | "published" | "deprecated";
+
 interface GetRubricResponse {
   rubricID: string;
   designerID: string;
   title: string;
   highQualityThreshold: number;
   lowQualityThreshold: number;
+  status: RubricStatus;
   isFavorite: boolean;
   publicationDate: string | null;
   replacedByID: string | null;
