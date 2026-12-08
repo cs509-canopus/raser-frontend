@@ -23,6 +23,8 @@ import { useDisclosure } from "@mantine/hooks";
 import { ConfirmationModal } from "@/components/ConfirmationModal";
 import { DateInput } from "@mantine/dates";
 import { CiCalendar, CiMail, CiUser } from "react-icons/ci";
+import { assignReviewer, type ReviewInfo } from "@/lib/reviews-api";
+import { toFieldErrors } from "@/lib/request";
 
 export default function PaperPage() {
   return (
@@ -104,6 +106,36 @@ function PaperDetail() {
     );
   }
 
+  async function handleAssignReviewer(
+    reviewInfo: ReviewInfo,
+  ): Promise<AssignReviewerErrors | undefined> {
+    const { result, error } = await assignReviewer(paperId, reviewInfo);
+    if (error) {
+      // Map backend validation errors onto the matching input fields
+      const fieldErrors = toFieldErrors(error);
+      const errors: AssignReviewerErrors = {};
+      for (const field of ASSIGN_REVIEWER_FIELDS) {
+        if (fieldErrors[field]) errors[field] = fieldErrors[field];
+      }
+
+      // Anything that isn't tied to an input is shown under the form
+      if (Object.keys(errors).length === 0) {
+        errors.form = "data" in error ? error.data : error.cause;
+      }
+      return errors;
+    }
+
+    // Add the new review to the paper
+    setPaper((prev) =>
+      prev === null
+        ? prev
+        : { ...prev, reviews: [...prev.reviews, result.reviewID] },
+    );
+
+    // No error
+    return undefined;
+  }
+
   const title = paper.title?.trim() || `Paper ${paper.paperID}`;
   const pdfUrl = paper.paperUrl?.trim() || null;
   const publicationDate = formatPublicationDate(paper.publicationDate);
@@ -155,7 +187,7 @@ function PaperDetail() {
       )}
 
       <MantinePaper shadow="xs" withBorder p="xl">
-        <AssignReviewer />
+        <AssignReviewer handleAssignReviewer={handleAssignReviewer} />
       </MantinePaper>
     </Stack>
   );
@@ -257,13 +289,39 @@ function PaperStatusBubble({ status }: { status: PaperStatus | null }) {
   }
 }
 
-interface AssignReviewerProps {}
+const ASSIGN_REVIEWER_FIELDS = [
+  "rubricID",
+  "deadline",
+  "reviewerName",
+  "reviewerEmail",
+] as const;
 
-function AssignReviewer({}) {
+/**
+ * Error messages for each input in `AssignReviewer`. `form` holds errors that are not
+ * tied to a specific input.
+ */
+type AssignReviewerErrors = Partial<
+  Record<(typeof ASSIGN_REVIEWER_FIELDS)[number] | "form", string>
+>;
+
+interface AssignReviewerProps {
+  /** Returns errors to display, or `undefined` on success */
+  handleAssignReviewer: (
+    reviewInfo: ReviewInfo,
+  ) => Promise<AssignReviewerErrors | undefined>;
+}
+
+function AssignReviewer({ handleAssignReviewer }: AssignReviewerProps) {
+  const [rubricIDValue, setRubricIDValue] = useState("");
   const [deadlineValue, setDeadlineValue] = useState("");
   const [reviewerNameValue, setReviewerNameValue] = useState("");
   const [reviewerEmailValue, setReviewerEmailValue] = useState("");
   const [isAssigning, setIsAssigning] = useState(false);
+  const [errors, setErrors] = useState<AssignReviewerErrors>({});
+
+  function clearError(field: keyof AssignReviewerErrors) {
+    setErrors((prev) => ({ ...prev, [field]: undefined }));
+  }
 
   async function handleSubmit(event: React.SubmitEvent<HTMLFormElement>) {
     // Prevent page reload
@@ -271,9 +329,30 @@ function AssignReviewer({}) {
 
     // Disable assign button while in progress
     setIsAssigning(true);
+    setErrors({});
 
-    // Disable assign button while in progress
+    // Blank optional fields are sent as undefined, since the backend rejects ""
+    const result = await handleAssignReviewer({
+      rubricID: rubricIDValue.trim(),
+      deadline: deadlineValue,
+      reviewerName: reviewerNameValue.trim() || undefined,
+      reviewerEmail: reviewerEmailValue.trim() || undefined,
+    });
+
+    // Re-enable assign button
     setIsAssigning(false);
+
+    // If result is defined, it contains errors. Display them on the inputs
+    if (result !== undefined) {
+      setErrors(result);
+      return;
+    }
+
+    // Reset field values on success
+    setRubricIDValue("");
+    setDeadlineValue("");
+    setReviewerNameValue("");
+    setReviewerEmailValue("");
   }
 
   return (
@@ -287,11 +366,17 @@ function AssignReviewer({}) {
         </Text>
       </Stack>
       <form onSubmit={handleSubmit}>
-        <Group>
+        <Group align="flex-start">
           {/* TODO: replace with rubric selector */}
           <TextInput
             radius="sm"
             label="Rubric"
+            value={rubricIDValue}
+            onChange={(event) => {
+              setRubricIDValue(event.target.value);
+              clearError("rubricID");
+            }}
+            error={errors.rubricID}
             required
             style={{ flex: 1, minWidth: 0 }}
           />
@@ -302,32 +387,49 @@ function AssignReviewer({}) {
             valueFormat="YYYY-MM-DD"
             leftSection={<CiCalendar />}
             value={deadlineValue}
-            onChange={(event) => setDeadlineValue(event ?? "")}
+            onChange={(event) => {
+              setDeadlineValue(event ?? "");
+              clearError("deadline");
+            }}
+            error={errors.deadline}
           />
           <TextInput
             radius="sm"
             label="Reviewer name"
             leftSection={<CiUser />}
             value={reviewerNameValue}
-            onChange={(event) => setReviewerNameValue(event.target.value)}
+            onChange={(event) => {
+              setReviewerNameValue(event.target.value);
+              clearError("reviewerName");
+            }}
+            error={errors.reviewerName}
           />
           <TextInput
             radius="sm"
             label="Reviewer email"
             leftSection={<CiMail />}
             value={reviewerEmailValue}
-            onChange={(event) => setReviewerEmailValue(event.target.value)}
+            onChange={(event) => {
+              setReviewerEmailValue(event.target.value);
+              clearError("reviewerEmail");
+            }}
+            error={errors.reviewerEmail}
           />
           <Button
             variant="filled"
             color="dark"
-            mt="auto"
+            mt={25}
             type="submit"
             disabled={isAssigning}
           >
             {isAssigning ? "Assigning..." : "Assign review"}
           </Button>
         </Group>
+        {errors.form && (
+          <Text c="red" size="sm" mt="sm">
+            {errors.form}
+          </Text>
+        )}
       </form>
     </Stack>
   );

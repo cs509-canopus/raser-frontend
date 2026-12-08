@@ -6,9 +6,19 @@ export interface RequestConfig {
   queryParams?: object;
 }
 
+/**
+ * A single validation error from the backend ("Input error" responses).
+ */
+export interface FieldError {
+  field: string;
+  message: string;
+}
+
 interface ErrorResponse {
   statusCode: number;
   data: string;
+  /** Combined `pathErrors` and `bodyErrors`, if the backend sent any */
+  fieldErrors?: FieldError[];
 }
 
 interface UnknownError {
@@ -50,10 +60,16 @@ export async function request<T>(
     };
   } catch (err) {
     if (err instanceof AxiosError && err.response) {
+      const fieldErrors: FieldError[] = [
+        ...(err.response.data?.pathErrors ?? []),
+        ...(err.response.data?.bodyErrors ?? []),
+      ];
+
       return {
         error: {
           statusCode: err.response.status,
           data: err.response.data?.error ?? err.message,
+          fieldErrors: fieldErrors.length > 0 ? fieldErrors : undefined,
         },
       };
     }
@@ -64,4 +80,25 @@ export async function request<T>(
       },
     };
   }
+}
+
+/**
+ * Converts the field errors of a failed request into a map of field name to error
+ * message. If a field has multiple errors, only the first is kept. Returns an empty
+ * object if there are no field errors.
+ * @param error - `error` from a `Result`
+ * @returns Map of field name to error message
+ */
+export function toFieldErrors(
+  error: ErrorResponse | UnknownError,
+): Record<string, string> {
+  const fieldErrors: Record<string, string> = {};
+  if (!("fieldErrors" in error) || error.fieldErrors === undefined) {
+    return fieldErrors;
+  }
+
+  for (const { field, message } of error.fieldErrors) {
+    fieldErrors[field] ??= message;
+  }
+  return fieldErrors;
 }
