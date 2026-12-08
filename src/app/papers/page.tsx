@@ -32,7 +32,13 @@ import { useDisclosure } from "@mantine/hooks";
 import { ConfirmationModal } from "@/components/ConfirmationModal";
 import { ReviewerCredentialsModal } from "@/components/ReviewerCredentialsModal";
 import { DateInput } from "@mantine/dates";
-import { CiCalendar, CiMail, CiSearch, CiUser } from "react-icons/ci";
+import {
+  CiCalendar,
+  CiCircleInfo,
+  CiMail,
+  CiSearch,
+  CiUser,
+} from "react-icons/ci";
 import {
   assignReviewer,
   unassignReviewer,
@@ -273,6 +279,12 @@ function PaperDetail() {
               reviews={paper.reviews}
               handleUnassignReviewer={handleUnassignReviewer}
             />
+            <Group gap="xs">
+              <CiCircleInfo color="gray" />
+              <Text c="gray" size="sm">
+                A review can be read once the reviewer completes it.
+              </Text>
+            </Group>
           </Stack>
         </MantinePaper>
       )}
@@ -501,8 +513,8 @@ function AssignReviewer({
         <Title order={4}>Assign Reviewer</Title>
         <Text>
           A paper can have any number of reviewers. Each reviewer fills in their
-          own copy of the chosen rubric. The name and email are optional and only help you
-          tell the reviews apart.
+          own copy of the chosen rubric. The name and email are optional and
+          only help you tell the reviews apart.
         </Text>
       </Stack>
       <form onSubmit={handleSubmit}>
