@@ -21,6 +21,7 @@ import { getJournal } from "@/lib/journals-api";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { useDisclosure } from "@mantine/hooks";
 import { ConfirmationModal } from "@/components/ConfirmationModal";
+import { ReviewerCredentialsModal } from "@/components/ReviewerCredentialsModal";
 import { DateInput } from "@mantine/dates";
 import { CiCalendar, CiMail, CiUser } from "react-icons/ci";
 import { assignReviewer, type ReviewInfo } from "@/lib/reviews-api";
@@ -37,6 +38,11 @@ export default function PaperPage() {
 function PaperDetail() {
   const paperId = useSearchParams().get("id") ?? "";
   const [paper, setPaper] = useState<Paper | null>(null);
+  // Credentials of the most recently assigned reviewer, shown once in a modal
+  const [newReviewer, setNewReviewer] = useState<{
+    reviewID: string;
+    pin: string;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [closing, setClosing] = useState(false);
   const [closed, setClosed] = useState(false);
@@ -132,6 +138,9 @@ function PaperDetail() {
         : { ...prev, reviews: [...prev.reviews, result.reviewID] },
     );
 
+    // Show the review link and PIN
+    setNewReviewer({ reviewID: result.reviewID, pin: result.pin });
+
     // No error
     return undefined;
   }
@@ -189,6 +198,15 @@ function PaperDetail() {
       <MantinePaper shadow="xs" withBorder p="xl">
         <AssignReviewer handleAssignReviewer={handleAssignReviewer} />
       </MantinePaper>
+
+      {newReviewer !== null && (
+        <ReviewerCredentialsModal
+          opened
+          closeModal={() => setNewReviewer(null)}
+          reviewID={newReviewer.reviewID}
+          pin={newReviewer.pin}
+        />
+      )}
     </Stack>
   );
 }
