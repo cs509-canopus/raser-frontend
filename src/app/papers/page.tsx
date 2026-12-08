@@ -63,7 +63,6 @@ function PaperDetail() {
     pin: string;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [closing, setClosing] = useState(false);
   const [closed, setClosed] = useState(false);
   const [journalName, setJournalName] = useState<string | null>(null);
   const [issueLabel, setIssueLabel] = useState<string | null>(null);
@@ -119,10 +118,8 @@ function PaperDetail() {
   }, [paperId]);
 
   async function handleClose() {
-    setClosing(true);
     setError(null);
     const { error } = await closePaper(paperId);
-    setClosing(false);
     if (error) {
       setError("data" in error ? error.data : error.cause);
       return;
@@ -213,12 +210,11 @@ function PaperDetail() {
   const authors = paper.authors
     ? paper.authors.join(", ")
     : "No authors listed";
-  const status =
-    paper.reviews.length === 0
+  const status = closed
+    ? "closed"
+    : paper.reviews.length === 0
       ? "active"
-      : paper.isClosed
-        ? "closed"
-        : "under-review";
+      : "under-review";
 
   const breadcrumbParts = [
     {
@@ -309,7 +305,7 @@ interface TitleRowProps {
   publicationDate?: string;
   pdfUrl?: string;
   status: PaperStatus;
-  handleClosePaper?: () => void;
+  handleClosePaper?: () => Promise<void>;
 }
 
 function TitleRow({
@@ -322,6 +318,14 @@ function TitleRow({
 }: TitleRowProps) {
   const [modalOpened, { open: openModal, close: closeModal }] =
     useDisclosure(false);
+
+  async function onClose() {
+    if (!handleClosePaper) return;
+
+    // Close paper then close confirmation modal
+    await handleClosePaper();
+    closeModal();
+  }
 
   return (
     <Group justify="space-between" align="center" wrap="nowrap">
@@ -353,7 +357,7 @@ function TitleRow({
           color="red"
           miw="fit-content"
           onClick={openModal}
-          disabled={handleClosePaper === undefined}
+          disabled={handleClosePaper === undefined || status === "closed"}
         >
           Close Paper
         </Button>
@@ -363,7 +367,7 @@ function TitleRow({
         <ConfirmationModal
           opened={modalOpened}
           closeModal={closeModal}
-          action={handleClosePaper}
+          action={onClose}
           infoText="Closing a paper prevents you from assigning any more reviewers. Only do this if you are done requesting reviews for this paper."
           confirmationText={paperTitle}
         />
