@@ -7,7 +7,9 @@ import {
   Button,
   Group,
   Loader,
+  Modal,
   Paper as MantinePaper,
+  Select,
   Stack,
   Table,
   Text,
@@ -15,7 +17,12 @@ import {
   Title,
 } from "@mantine/core";
 import dayjs from "dayjs";
-import { Paper, ReviewStatus, ReviewSummary } from "@/types";
+import { Paper, ReviewStatus, ReviewSummary, Rubric } from "@/types";
+import {
+  fetchRubrics,
+  isSelectable,
+  RubricSearchPage,
+} from "@/app/rubrics/search-page";
 import Link from "next/link";
 import { closePaper, getPaper } from "@/lib/papers-api";
 import { getIssue } from "@/lib/issues-api";
@@ -25,7 +32,7 @@ import { useDisclosure } from "@mantine/hooks";
 import { ConfirmationModal } from "@/components/ConfirmationModal";
 import { ReviewerCredentialsModal } from "@/components/ReviewerCredentialsModal";
 import { DateInput } from "@mantine/dates";
-import { CiCalendar, CiMail, CiUser } from "react-icons/ci";
+import { CiCalendar, CiMail, CiSearch, CiUser } from "react-icons/ci";
 import {
   assignReviewer,
   unassignReviewer,
@@ -54,9 +61,25 @@ function PaperDetail() {
   const [closed, setClosed] = useState(false);
   const [journalName, setJournalName] = useState<string | null>(null);
   const [issueLabel, setIssueLabel] = useState<string | null>(null);
+  // Rubrics that can be assigned to a reviewer. null while loading
+  const [publishedRubrics, setPublishedRubrics] = useState<Rubric[] | null>(
+    null,
+  );
+  const [rubricsError, setRubricsError] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
+
+    // Pre-load rubrics for the rubric selector, in parallel with the paper
+    fetchRubrics({ deprecated: false }).then((rubrics) => {
+      if (cancelled) return;
+      if (rubrics === null) {
+        setRubricsError(true);
+        setPublishedRubrics([]);
+        return;
+      }
+      setPublishedRubrics(rubrics.filter(isSelectable));
+    });
 
     const fetchAllData = async () => {
       // Get paper info
@@ -229,7 +252,12 @@ function PaperDetail() {
       )}
 
       <MantinePaper shadow="xs" withBorder p="xl">
-        <AssignReviewer handleAssignReviewer={handleAssignReviewer} />
+        <AssignReviewer
+          handleAssignReviewer={handleAssignReviewer}
+          rubrics={publishedRubrics ?? []}
+          rubricsLoading={publishedRubrics === null}
+          rubricsError={rubricsError}
+        />
       </MantinePaper>
 
       {paper.reviews.length > 0 && (
@@ -377,23 +405,67 @@ interface AssignReviewerProps {
   handleAssignReviewer: (
     reviewInfo: ReviewInfo,
   ) => Promise<AssignReviewerErrors | undefined>;
+  /** Published, non-deprecated rubrics to show in the rubric dropdown */
+  rubrics: Rubric[];
+  /** Whether `rubrics` is still being fetched */
+  rubricsLoading: boolean;
+  /** Whether fetching `rubrics` failed */
+  rubricsError: boolean;
 }
 
-function AssignReviewer({ handleAssignReviewer }: AssignReviewerProps) {
-  const [rubricIDValue, setRubricIDValue] = useState("");
+function AssignReviewer({
+  handleAssignReviewer,
+  rubrics,
+  rubricsLoading,
+  rubricsError,
+}: AssignReviewerProps) {
+  const [rubricIDValue, setRubricIDValue] = useState<string | null>(null);
   const [deadlineValue, setDeadlineValue] = useState("");
   const [reviewerNameValue, setReviewerNameValue] = useState("");
   const [reviewerEmailValue, setReviewerEmailValue] = useState("");
   const [isAssigning, setIsAssigning] = useState(false);
   const [errors, setErrors] = useState<AssignReviewerErrors>({});
+  const [searchOpened, { open: openSearch, close: closeSearch }] =
+    useDisclosure(false);
+  // Rubrics selected from the search modal that aren't in `rubrics` (e.g. if the
+  // pre-load failed), so the dropdown can still show their title
+  const [extraRubrics, setExtraRubrics] = useState<Rubric[]>([]);
+
+  const rubricOptions = [
+    ...rubrics,
+    ...extraRubrics.filter(
+      (extra) => !rubrics.some((r) => r.rubricID === extra.rubricID),
+    ),
+  ].map((rubric) => ({ value: rubric.rubricID, label: rubric.title }));
+
+  const rubricPlaceholder = rubricsLoading
+    ? "Loading rubrics..."
+    : rubricsError
+      ? "Couldn't load rubrics, use Browse"
+      : "Search published rubrics...";
 
   function clearError(field: keyof AssignReviewerErrors) {
     setErrors((prev) => ({ ...prev, [field]: undefined }));
   }
 
+  function handleSelectFromSearch(rubric: Rubric) {
+    if (!rubrics.some((r) => r.rubricID === rubric.rubricID)) {
+      setExtraRubrics((prev) => [...prev, rubric]);
+    }
+    setRubricIDValue(rubric.rubricID);
+    clearError("rubricID");
+    closeSearch();
+  }
+
   async function handleSubmit(event: React.SubmitEvent<HTMLFormElement>) {
     // Prevent page reload
     event.preventDefault();
+
+    // Select's input is read-only, so the browser doesn't enforce `required`
+    if (!rubricIDValue) {
+      setErrors({ rubricID: "Select a rubric" });
+      return;
+    }
 
     // Disable assign button while in progress
     setIsAssigning(true);
@@ -401,7 +473,7 @@ function AssignReviewer({ handleAssignReviewer }: AssignReviewerProps) {
 
     // Blank optional fields are sent as undefined, since the backend rejects ""
     const result = await handleAssignReviewer({
-      rubricID: rubricIDValue.trim(),
+      rubricID: rubricIDValue,
       deadline: deadlineValue,
       reviewerName: reviewerNameValue.trim() || undefined,
       reviewerEmail: reviewerEmailValue.trim() || undefined,
@@ -417,7 +489,7 @@ function AssignReviewer({ handleAssignReviewer }: AssignReviewerProps) {
     }
 
     // Reset field values on success
-    setRubricIDValue("");
+    setRubricIDValue(null);
     setDeadlineValue("");
     setReviewerNameValue("");
     setReviewerEmailValue("");
@@ -429,25 +501,45 @@ function AssignReviewer({ handleAssignReviewer }: AssignReviewerProps) {
         <Title order={4}>Assign Reviewer</Title>
         <Text>
           A paper can have any number of reviewers. Each reviewer fills in their
-          own copy of the chosen rubric. The name is optional and only helps you
-          tell their links apart.
+          own copy of the chosen rubric. The name and email are optional and only help you
+          tell the reviews apart.
         </Text>
       </Stack>
       <form onSubmit={handleSubmit}>
         <Group align="flex-start">
-          {/* TODO: replace with rubric selector */}
-          <TextInput
-            radius="sm"
-            label="Rubric"
-            value={rubricIDValue}
-            onChange={(event) => {
-              setRubricIDValue(event.target.value);
-              clearError("rubricID");
-            }}
-            error={errors.rubricID}
-            required
+          <Group
+            gap="xs"
+            align="flex-start"
+            wrap="nowrap"
             style={{ flex: 1, minWidth: 0 }}
-          />
+          >
+            <Select
+              radius="sm"
+              label="Rubric"
+              placeholder={rubricPlaceholder}
+              data={rubricOptions}
+              value={rubricIDValue}
+              onChange={(value) => {
+                setRubricIDValue(value);
+                clearError("rubricID");
+              }}
+              error={errors.rubricID}
+              disabled={rubricsLoading}
+              searchable
+              clearable
+              nothingFoundMessage="No published rubrics match"
+              withAsterisk
+              style={{ flex: 1, minWidth: 0 }}
+            />
+            <Button
+              variant="default"
+              mt={25}
+              leftSection={<CiSearch />}
+              onClick={openSearch}
+            >
+              Browse
+            </Button>
+          </Group>
           <DateInput
             radius="sm"
             label="Deadline"
@@ -499,6 +591,26 @@ function AssignReviewer({ handleAssignReviewer }: AssignReviewerProps) {
           </Text>
         )}
       </form>
+
+      {/* Full-screen rubric search in select mode. Body is a flex column so the
+          search page can fill it and scroll only its results list */}
+      <Modal
+        opened={searchOpened}
+        onClose={closeSearch}
+        fullScreen
+        title="Choose a rubric for this reviewer"
+        styles={{
+          content: { display: "flex", flexDirection: "column" },
+          body: {
+            flex: 1,
+            minHeight: 0,
+            display: "flex",
+            flexDirection: "column",
+          },
+        }}
+      >
+        <RubricSearchPage onSelect={handleSelectFromSearch} />
+      </Modal>
     </Stack>
   );
 }

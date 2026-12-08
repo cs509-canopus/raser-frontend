@@ -33,7 +33,7 @@ import { CiCalendar, CiSearch } from "react-icons/ci";
  * Fetch rubrics with the given filters and convert them to `Rubric`s.
  * Returns null on error.
  */
-async function fetchRubrics(
+export async function fetchRubrics(
   filters: ListRubricsFilters,
 ): Promise<Rubric[] | null> {
   const { result, error } = await listRubrics(filters);
@@ -52,7 +52,25 @@ async function fetchRubrics(
   }));
 }
 
-export function RubricSearchPage() {
+/**
+ * Whether a rubric can be assigned to a reviewer (published and not deprecated).
+ */
+export function isSelectable(rubric: Rubric): boolean {
+  return rubric.publicationDate !== null && rubric.replacedByID === null;
+}
+
+interface RubricSearchPageProps {
+  /**
+   * If provided, the page is in select mode: only published, non-deprecated rubrics
+   * are shown, and each result has Select and Preview buttons instead of View and
+   * Duplicate. Called with the rubric the user selects.
+   */
+  onSelect?: (rubric: Rubric) => void;
+}
+
+export function RubricSearchPage({ onSelect }: RubricSearchPageProps = {}) {
+  const selectMode = onSelect !== undefined;
+
   // Full list of rubrics; filtering will be applied here before passing to ResultsList
   const [rubrics, setRubrics] = useState<Rubric[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -66,10 +84,17 @@ export function RubricSearchPage() {
   // Starts true because rubrics are fetched on mount
   const [loading, setLoading] = useState(true);
 
-  // Re-fetch rubrics from the backend with the given filters
+  // Re-fetch rubrics from the backend with the given filters. In select mode,
+  // deprecated rubrics and drafts are always excluded
+  const fetchForMode = async (filters: ListRubricsFilters) => {
+    if (!selectMode) return fetchRubrics(filters);
+    const fetched = await fetchRubrics({ ...filters, deprecated: false });
+    return fetched?.filter(isSelectable) ?? null;
+  };
+
   const applyFilters = async (filters: ListRubricsFilters) => {
     setLoading(true);
-    const fetched = await fetchRubrics(filters);
+    const fetched = await fetchForMode(filters);
     if (fetched) setRubrics(fetched);
     setLoading(false);
   };
@@ -78,7 +103,7 @@ export function RubricSearchPage() {
   useEffect(() => {
     let cancelled = false;
 
-    fetchRubrics({}).then((fetched) => {
+    fetchForMode({}).then((fetched) => {
       if (cancelled) return;
       if (fetched) setRubrics(fetched);
       setLoading(false);
@@ -87,16 +112,25 @@ export function RubricSearchPage() {
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
     // Layout and responsive breakpoints are defined in search-page.module.css
-    <Container fluid py="md" className={classes.page}>
+    <Container
+      fluid
+      py="md"
+      className={selectMode ? classes.embedded : classes.page}
+    >
       <Stack h="100%">
-        <Title>Browse Rubrics</Title>
+        <Title>{selectMode ? "Select a Rubric" : "Browse Rubrics"}</Title>
         <div className={classes.body}>
           <Paper shadow="xs" withBorder p="lg" className={classes.filters}>
-            <FiltersPanel applyFilters={applyFilters} loading={loading} />
+            <FiltersPanel
+              applyFilters={applyFilters}
+              loading={loading}
+              hideDeprecationFilter={selectMode}
+            />
           </Paper>
           <Stack className={classes.results}>
             <SearchBar value={searchQuery} onChange={setSearchQuery} />
@@ -107,7 +141,11 @@ export function RubricSearchPage() {
                   <Loader color="blue" type="oval" size="xl" />
                 </Stack>
               ) : (
-                <ResultsList rubrics={filteredRubrics} allRubrics={rubrics} />
+                <ResultsList
+                  rubrics={filteredRubrics}
+                  allRubrics={rubrics}
+                  onSelect={onSelect}
+                />
               )}
             </ScrollArea>
           </Stack>
@@ -124,6 +162,8 @@ interface FiltersPanelProps {
   applyFilters: (filters: ListRubricsFilters) => void;
   /** Disables the buttons while a fetch is in progress */
   loading: boolean;
+  /** Hides the "Is deprecated" filter (used in select mode, where it is fixed) */
+  hideDeprecationFilter?: boolean;
 }
 
 /** Raw input values of the filters panel */
@@ -147,7 +187,11 @@ function filterInputsEqual(a: FilterInputs, b: FilterInputs): boolean {
   );
 }
 
-function FiltersPanel({ applyFilters, loading }: FiltersPanelProps) {
+function FiltersPanel({
+  applyFilters,
+  loading,
+  hideDeprecationFilter = false,
+}: FiltersPanelProps) {
   const [publishedBefore, setPublishedBefore] = useState<string | null>(null);
   const [publishedAfter, setPublishedAfter] = useState<string | null>(null);
   const [deprecationStatus, setDeprecationStatus] =
@@ -210,21 +254,23 @@ function FiltersPanel({ applyFilters, loading }: FiltersPanelProps) {
           />
         </Group>
       </InputWrapper>
-      <InputWrapper label="Is deprecated">
-        <div>
-          <SegmentedControl
-            value={deprecationStatus}
-            onChange={setDeprecationStatus}
-            fullWidth
-            radius="md"
-            data={[
-              { label: "All", value: "all" },
-              { label: "Active", value: "active" },
-              { label: "Deprecated", value: "deprecated" },
-            ]}
-          />
-        </div>
-      </InputWrapper>
+      {!hideDeprecationFilter && (
+        <InputWrapper label="Is deprecated">
+          <div>
+            <SegmentedControl
+              value={deprecationStatus}
+              onChange={setDeprecationStatus}
+              fullWidth
+              radius="md"
+              data={[
+                { label: "All", value: "all" },
+                { label: "Active", value: "active" },
+                { label: "Deprecated", value: "deprecated" },
+              ]}
+            />
+          </div>
+        </InputWrapper>
+      )}
       <Group>
         <Button
           variant="filled"
@@ -269,15 +315,21 @@ interface ResultsListProps {
   rubrics: Rubric[];
   /** Full unfiltered list, used for title lookups */
   allRubrics: Rubric[];
+  /** If provided, results show Select/Preview buttons instead of View/Duplicate */
+  onSelect?: (rubric: Rubric) => void;
 }
 
-function ResultsList({ rubrics, allRubrics }: ResultsListProps) {
+function ResultsList({ rubrics, allRubrics, onSelect }: ResultsListProps) {
   return (
     // Small padding so card borders/shadows aren't clipped by the scroll area
     <Stack p={2}>
       {rubrics.map((rubric) => (
         <Card key={rubric.rubricID} shadow="xs" withBorder padding="lg">
-          <ResultItem rubric={rubric} allRubrics={allRubrics} />
+          <ResultItem
+            rubric={rubric}
+            allRubrics={allRubrics}
+            onSelect={onSelect}
+          />
         </Card>
       ))}
     </Stack>
@@ -336,9 +388,11 @@ interface ResultItemProps {
   rubric: Rubric;
   /** Full unfiltered list, used to resolve the replacement rubric's title */
   allRubrics: Rubric[];
+  /** If provided, shows Select/Preview buttons instead of View/Duplicate */
+  onSelect?: (rubric: Rubric) => void;
 }
 
-function ResultItem({ rubric, allRubrics }: ResultItemProps) {
+function ResultItem({ rubric, allRubrics, onSelect }: ResultItemProps) {
   const status = getRubricStatus(rubric);
   const [duplicating, setDuplicating] = useState(false);
   const router = useRouter();
@@ -375,24 +429,47 @@ function ResultItem({ rubric, allRubrics }: ResultItemProps) {
           </Text>
         )}
       </Stack>
-      <Group>
-        <Button
-          component={Link}
-          href={`/rubrics/?id=${rubric.rubricID}`}
-          variant="filled"
-          color="dark"
-        >
-          View
-        </Button>
-        <Button
-          variant="filled"
-          color="dark"
-          onClick={handleDuplicate}
-          loading={duplicating}
-        >
-          Duplicate
-        </Button>
-      </Group>
+      {onSelect !== undefined ? (
+        <Group>
+          <Button
+            variant="filled"
+            color="dark"
+            onClick={() => onSelect(rubric)}
+          >
+            Select
+          </Button>
+          {/* Opens in a new tab so the selection in progress isn't lost */}
+          <Button
+            component="a"
+            href={`/rubrics/?id=${rubric.rubricID}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            variant="outline"
+            color="dark"
+          >
+            Preview
+          </Button>
+        </Group>
+      ) : (
+        <Group>
+          <Button
+            component={Link}
+            href={`/rubrics/?id=${rubric.rubricID}`}
+            variant="filled"
+            color="dark"
+          >
+            View
+          </Button>
+          <Button
+            variant="filled"
+            color="dark"
+            onClick={handleDuplicate}
+            loading={duplicating}
+          >
+            Duplicate
+          </Button>
+        </Group>
+      )}
     </Stack>
   );
 }
