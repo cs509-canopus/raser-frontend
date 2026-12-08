@@ -253,14 +253,16 @@ function PaperDetail() {
         </Text>
       )}
 
-      <MantinePaper shadow="xs" withBorder p="xl">
-        <AssignReviewer
-          handleAssignReviewer={handleAssignReviewer}
-          rubrics={publishedRubrics ?? []}
-          rubricsLoading={publishedRubrics === null}
-          rubricsError={rubricsError}
-        />
-      </MantinePaper>
+      {status !== "closed" && (
+        <MantinePaper shadow="xs" withBorder p="xl">
+          <AssignReviewer
+            handleAssignReviewer={handleAssignReviewer}
+            rubrics={publishedRubrics ?? []}
+            rubricsLoading={publishedRubrics === null}
+            rubricsError={rubricsError}
+          />
+        </MantinePaper>
+      )}
 
       {paper.reviews.length > 0 && (
         <MantinePaper shadow="xs" withBorder p="xl">
