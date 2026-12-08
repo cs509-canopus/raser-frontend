@@ -15,6 +15,7 @@ import {
   Text,
   TextInput,
   Title,
+  Anchor,
 } from "@mantine/core";
 import dayjs from "dayjs";
 import { Paper, ReviewStatus, ReviewSummary, Rubric } from "@/types";
@@ -699,7 +700,11 @@ function ReviewTableRow({
   return (
     <Table.Tr>
       <Table.Td>{reviewerName}</Table.Td>
-      <Table.Td ta="left">{review.rubricTitle}</Table.Td>
+      <Table.Td ta="left">
+        <Anchor c="dark" href={`/rubrics/?id=${review.rubricID}`}>
+          {review.rubricTitle}
+        </Anchor>
+      </Table.Td>
       <Table.Td ta="left">
         {formatPublicationDate(review.deadline) ?? "—"}
       </Table.Td>
