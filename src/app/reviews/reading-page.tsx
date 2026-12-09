@@ -4,8 +4,17 @@ import { getPaper } from "@/lib/papers-api";
 import { getIssue } from "@/lib/issues-api";
 import { getJournal } from "@/lib/journals-api";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
-import { useEffect, useState } from "react";
-import { Badge, Container, Group, Stack, Text, Title } from "@mantine/core";
+import { ReactNode, useEffect, useState } from "react";
+import {
+  Badge,
+  Card,
+  Container,
+  Group,
+  SimpleGrid,
+  Stack,
+  Text,
+  Title,
+} from "@mantine/core";
 import { CiLock } from "react-icons/ci";
 import dayjs from "dayjs";
 
@@ -115,6 +124,7 @@ export function ReviewReadingPage({ review }: ReviewReadingPageProps) {
           rubricTitle={rubric?.title ?? null}
           paperTitle={paperTitle}
         />
+        <StatsRow stats={reviewStats(review, rubric)} />
       </Stack>
     </Container>
   );
@@ -148,6 +158,114 @@ function TitleRow({ review, rubricTitle, paperTitle }: TitleRowProps) {
         {formatPublicationDate(review.createdAt.toISOString())}
       </Text>
     </Stack>
+  );
+}
+
+const MAX_ANSWER_SCORE = 5;
+
+interface Stat {
+  label: string;
+  value: ReactNode;
+  /** Small grayed out text shown under the value */
+  note?: string;
+}
+
+/** Builds the statistics shown in the stats row */
+function reviewStats(review: FullReview, rubric: FullRubric | null): Stat[] {
+  const score = review.answers.reduce((sum, a) => sum + (a.score ?? 0), 0);
+  const maxScore = review.answers.length * MAX_ANSWER_SCORE;
+  const percent = maxScore > 0 ? Math.round((score / maxScore) * 100) : 0;
+
+  const answeredCount = review.answers.filter((a) => a.score !== null).length;
+  // Fall back to the number of answers until the rubric loads
+  const questionCount = rubric?.questions.length ?? review.answers.length;
+
+  return [
+    {
+      label: "Total Score",
+      value: `${score}/${maxScore} (${percent}%)`,
+    },
+    {
+      label: "Quality",
+      value:
+        rubric !== null ? (
+          <QualityBadge
+            score={score}
+            high={rubric.highQualityThreshold}
+            low={rubric.lowQualityThreshold}
+          />
+        ) : (
+          "Loading..."
+        ),
+      note:
+        rubric !== null
+          ? `High ≥ ${rubric.highQualityThreshold}, Low ≤ ${rubric.lowQualityThreshold}, Medium in between`
+          : undefined,
+    },
+    {
+      label: "Deadline",
+      value:
+        review.deadline !== null
+          ? formatPublicationDate(review.deadline.toISOString())
+          : "None",
+    },
+    {
+      label: "Questions Answered",
+      value: `${answeredCount} of ${questionCount}`,
+    },
+  ];
+}
+
+interface QualityBadgeProps {
+  score: number;
+  high: number;
+  low: number;
+}
+
+function QualityBadge({ score, high, low }: QualityBadgeProps) {
+  if (score >= high) {
+    return (
+      <Badge color="green" variant="light">
+        High quality
+      </Badge>
+    );
+  }
+  if (score <= low) {
+    return (
+      <Badge color="red" variant="light">
+        Low quality
+      </Badge>
+    );
+  }
+  return (
+    <Badge color="yellow" variant="light">
+      Medium quality
+    </Badge>
+  );
+}
+
+function StatsRow({ stats }: { stats: Stat[] }) {
+  const statCards = stats.map((stat, idx) => (
+    <Card key={idx} withBorder shadow="xs">
+      <Text size="xs" c="dimmed" fw={700} tt="uppercase">
+        {stat.label}
+      </Text>
+      <Text size="lg" component="div">
+        {stat.value}
+      </Text>
+      {stat.note && (
+        <Text size="xs" c="dimmed">
+          {stat.note}
+        </Text>
+      )}
+    </Card>
+  ));
+
+  // Grid items stretch to the tallest card in their row
+  return (
+    <SimpleGrid cols={{ base: 1, sm: 2, md: 4 }} spacing="md">
+      {statCards}
+    </SimpleGrid>
   );
 }
 
