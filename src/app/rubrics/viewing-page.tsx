@@ -1,6 +1,7 @@
 import { RubricStatusBubble } from "@/components/RubricStatusBubble";
 import { FullRubric, Rubric, RubricQuestion } from "@/types";
 import { ConfirmationModal } from "@/components/ConfirmationModal";
+import { Stat, StatsRow } from "@/components/StatsRow";
 import {
   deprecateRubric,
   duplicateRubric,
@@ -271,28 +272,6 @@ function TitleRow({ rubric, onDeprecated }: TitleRowProps) {
           withAsterisk
         />
       </ConfirmationModal>
-    </Group>
-  );
-}
-
-interface Stat {
-  label: string;
-  value: string | number;
-}
-
-function StatsRow({ stats }: { stats: Stat[] }) {
-  const statCards = stats.map((stat, idx) => (
-    <Card key={idx} withBorder shadow="xs" h="100%">
-      <Text size="xs" c="dimmed" fw={700} tt="uppercase">
-        {stat.label}
-      </Text>
-      <Text size="lg">{stat.value}</Text>
-    </Card>
-  ));
-
-  return (
-    <Group grow align="stretch" gap="md">
-      {statCards}
     </Group>
   );
 }

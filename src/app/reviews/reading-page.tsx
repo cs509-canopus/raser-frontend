@@ -5,7 +5,8 @@ import { getPaper } from "@/lib/papers-api";
 import { getIssue } from "@/lib/issues-api";
 import { getJournal } from "@/lib/journals-api";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
-import { ReactNode, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { Stat, StatsRow } from "@/components/StatsRow";
 import {
   Badge,
   Box,
@@ -13,7 +14,6 @@ import {
   Container,
   Group,
   Paper,
-  SimpleGrid,
   Stack,
   Text,
   Title,
@@ -273,13 +273,6 @@ function TitleRow({ review, rubricTitle, paperTitle }: TitleRowProps) {
 
 const MAX_ANSWER_SCORE = 5;
 
-interface Stat {
-  label: string;
-  value: ReactNode;
-  /** Small grayed out text shown under the value */
-  note?: string;
-}
-
 /** Builds the statistics shown in the stats row */
 function reviewStats(review: FullReview, rubric: FullRubric | null): Stat[] {
   const score = review.answers.reduce((sum, a) => sum + (a.score ?? 0), 0);
@@ -351,31 +344,6 @@ function QualityBadge({ score, high, low }: QualityBadgeProps) {
     <Badge color="yellow" variant="light">
       Medium quality
     </Badge>
-  );
-}
-
-function StatsRow({ stats }: { stats: Stat[] }) {
-  const statCards = stats.map((stat, idx) => (
-    <Card key={idx} withBorder shadow="xs">
-      <Text size="xs" c="dimmed" fw={700} tt="uppercase">
-        {stat.label}
-      </Text>
-      <Text size="lg" component="div">
-        {stat.value}
-      </Text>
-      {stat.note && (
-        <Text size="xs" c="dimmed">
-          {stat.note}
-        </Text>
-      )}
-    </Card>
-  ));
-
-  // Grid items stretch to the tallest card in their row
-  return (
-    <SimpleGrid cols={{ base: 1, sm: 2, md: 4 }} spacing="md">
-      {statCards}
-    </SimpleGrid>
   );
 }
 
