@@ -1,6 +1,9 @@
 import { FullReview, FullRubric } from "@/types";
 import { getRubric } from "@/lib/rubrics-api";
 import { getPaper } from "@/lib/papers-api";
+import { getIssue } from "@/lib/issues-api";
+import { getJournal } from "@/lib/journals-api";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { useEffect, useState } from "react";
 import { Badge, Container, Group, Stack, Text, Title } from "@mantine/core";
 import { CiLock } from "react-icons/ci";
@@ -13,6 +16,11 @@ interface ReviewReadingPageProps {
 export function ReviewReadingPage({ review }: ReviewReadingPageProps) {
   const [rubric, setRubric] = useState<FullRubric | null>(null);
   const [paperTitle, setPaperTitle] = useState<string | null>(null);
+  // Parent journal and issue, for the breadcrumbs. null while loading
+  const [journalID, setJournalID] = useState<string | null>(null);
+  const [journalName, setJournalName] = useState<string | null>(null);
+  const [issueID, setIssueID] = useState<string | null>(null);
+  const [issueLabel, setIssueLabel] = useState<string | null>(null);
 
   // Fetch the rubric this review was completed against
   useEffect(() => {
@@ -53,6 +61,20 @@ export function ReviewReadingPage({ review }: ReviewReadingPageProps) {
       const { result, error } = await getPaper(review.paperID);
       if (cancelled || error) return;
       setPaperTitle(result.title);
+      setJournalID(result.journalID);
+      setIssueID(result.issueID);
+
+      // Fetch the parent issue
+      getIssue(result.issueID).then(({ result: issue, error }) => {
+        if (cancelled || error) return;
+        setIssueLabel(`Vol. ${issue.volumeNumber}, No. ${issue.issueNumber}`);
+      });
+
+      // Fetch the parent journal
+      getJournal(result.journalID).then(({ result: journal, error }) => {
+        if (cancelled || error) return;
+        setJournalName(journal.name);
+      });
     };
 
     fetchPaper();
@@ -62,9 +84,32 @@ export function ReviewReadingPage({ review }: ReviewReadingPageProps) {
     };
   }, [review.paperID]);
 
+  const breadcrumbParts = [
+    {
+      label: "Journals",
+    },
+    {
+      label: journalName ?? "Journal",
+      href: journalID !== null ? `/journals/?id=${journalID}` : undefined,
+    },
+    {
+      label: issueLabel ?? "Issue",
+      href: issueID !== null ? `/issues/?id=${issueID}` : undefined,
+    },
+    {
+      label: paperTitle ?? "Paper",
+      href: `/papers/?id=${review.paperID}`,
+    },
+    {
+      label: reviewTitle(review),
+      href: `/reviews/?id=${review.reviewID}`,
+    },
+  ];
+
   return (
     <Container fluid py="md">
       <Stack gap="xl">
+        <Breadcrumbs parts={breadcrumbParts} />
         <TitleRow
           review={review}
           rubricTitle={rubric?.title ?? null}
@@ -84,16 +129,12 @@ interface TitleRowProps {
 }
 
 function TitleRow({ review, rubricTitle, paperTitle }: TitleRowProps) {
-  // Reviews have no title of their own, so name them after the reviewer
-  const title = review.reviewerName
-    ? `Review by ${review.reviewerName}`
-    : "Review";
+  const title = reviewTitle(review);
 
   return (
     <Stack gap="xs">
       <Group>
         <Title>{title}</Title>
-        {/* Only completed reviews can be read, so status is always complete */}
         <Badge color="green" variant="light">
           Complete
         </Badge>
@@ -108,6 +149,11 @@ function TitleRow({ review, rubricTitle, paperTitle }: TitleRowProps) {
       </Text>
     </Stack>
   );
+}
+
+/** Returns "Review by <reviewer name>" if there is a reviewer name, or just "Review" */
+function reviewTitle(review: FullReview): string {
+  return review.reviewerName ? `Review by ${review.reviewerName}` : "Review";
 }
 
 // date only, avoids tz shift
