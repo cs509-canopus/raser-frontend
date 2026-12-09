@@ -4,7 +4,7 @@ import { request, Result } from "./request";
 
 export interface ReviewInfo {
   rubricID: string;
-  deadline: string; // YYYY-MM-DD
+  deadline: string; // ISO timestamp
   reviewerName?: string;
   reviewerEmail?: string;
 }
@@ -39,4 +39,29 @@ export function unassignReviewer(
   reviewID: string,
 ): Promise<Result<UnassignReviewerResponse>> {
   return request<UnassignReviewerResponse>("DELETE", `/reviews/${reviewID}`);
+}
+
+// Read review
+
+interface ReadReviewResponse {
+  reviewID: string;
+  rubricID: string;
+  paperID: string;
+  deadline: string | null; // ISO timestamp
+  createdAt: string; // ISO timestamp
+  answers: {
+    questionSection: number;
+    questionIndex: number;
+    score: number | null;
+    reasoning: string | null;
+  }[];
+  totalScore: number | null;
+  reviewerName: string | null;
+  reviewerEmail: string | null;
+}
+
+export function readReview(
+  reviewID: string,
+): Promise<Result<ReadReviewResponse>> {
+  return request<ReadReviewResponse>("GET", `/reviews/${reviewID}`);
 }

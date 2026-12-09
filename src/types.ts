@@ -100,6 +100,26 @@ export interface FullRubric {
   createdAt: Date;
 }
 
+/**
+ * Full review with answers. Response body for GetReview function at GET /reviews/{reviewID}
+ */
+export interface FullReview {
+  reviewID: string;
+  rubricID: string;
+  paperID: string;
+  deadline: Date | null;
+  createdAt: Date;
+  answers: {
+    questionSection: number;
+    questionIndex: number;
+    score: number | null;
+    reasoning: string | null;
+  }[];
+  totalScore: number | null;
+  reviewerName: string | null;
+  reviewerEmail: string | null;
+}
+
 export interface ErrorResponse {
   error: string;
 }
