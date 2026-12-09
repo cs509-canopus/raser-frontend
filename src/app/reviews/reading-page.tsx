@@ -1,5 +1,5 @@
 import { FullReview, FullRubric, RubricQuestion } from "@/types";
-import { sectionTitles } from "@/app/rubrics/viewing-page";
+import { RubricSection, sectionTitles } from "@/components/RubricSection";
 import { getRubric } from "@/lib/rubrics-api";
 import { getPaper } from "@/lib/papers-api";
 import { getIssue } from "@/lib/issues-api";
@@ -13,7 +13,6 @@ import {
   Card,
   Container,
   Group,
-  Paper,
   Stack,
   Text,
   Title,
@@ -132,17 +131,14 @@ export function ReviewReadingPage({ review }: ReviewReadingPageProps) {
           <Text c="dimmed">Loading questions...</Text>
         ) : (
           sectionTitles.map((title, idx) => (
-            <Paper key={idx} shadow="sm" withBorder p="lg">
-              <Section
-                title={title}
-                questions={rubric.questions.filter(
-                  (q) => q.section === idx + 1,
-                )}
-                answers={review.answers.filter(
-                  (a) => a.questionSection === idx + 1,
-                )}
-              />
-            </Paper>
+            <AnswerSection
+              key={idx}
+              title={title}
+              questions={rubric.questions.filter((q) => q.section === idx + 1)}
+              answers={review.answers.filter(
+                (a) => a.questionSection === idx + 1,
+              )}
+            />
           ))
         )}
       </Stack>
@@ -152,7 +148,7 @@ export function ReviewReadingPage({ review }: ReviewReadingPageProps) {
 
 type ReviewAnswer = FullReview["answers"][number];
 
-interface SectionProps {
+interface AnswerSectionProps {
   title: string;
   /** Rubric questions in this section */
   questions: RubricQuestion[];
@@ -160,19 +156,13 @@ interface SectionProps {
   answers: ReviewAnswer[];
 }
 
-function Section({ title, questions, answers }: SectionProps) {
+function AnswerSection({ title, questions, answers }: AnswerSectionProps) {
   const sortedQuestions = [...questions].sort((a, b) => a.index - b.index);
   const sectionScore = answers.reduce((sum, a) => sum + (a.score ?? 0), 0);
   const maxSectionScore = questions.length * MAX_ANSWER_SCORE;
 
   return (
-    <Stack>
-      <Group>
-        <Title order={4}>{title}</Title>
-        <Badge color="gray" variant="light">
-          {sectionScore}/{maxSectionScore}
-        </Badge>
-      </Group>
+    <RubricSection title={title} badge={`${sectionScore}/${maxSectionScore}`}>
       {sortedQuestions.length === 0 ? (
         <Text c="dimmed">No questions</Text>
       ) : (
@@ -185,7 +175,7 @@ function Section({ title, questions, answers }: SectionProps) {
           />
         ))
       )}
-    </Stack>
+    </RubricSection>
   );
 }
 

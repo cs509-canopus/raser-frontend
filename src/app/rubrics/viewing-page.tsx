@@ -2,6 +2,7 @@ import { RubricStatusBubble } from "@/components/RubricStatusBubble";
 import { FullRubric, Rubric, RubricQuestion } from "@/types";
 import { ConfirmationModal } from "@/components/ConfirmationModal";
 import { Stat, StatsRow } from "@/components/StatsRow";
+import { RubricSection, sectionTitles } from "@/components/RubricSection";
 import {
   deprecateRubric,
   duplicateRubric,
@@ -22,18 +23,9 @@ import {
   Button,
   Card,
   Paper,
-  Badge,
   Select,
 } from "@mantine/core";
 import { CiLock } from "react-icons/ci";
-
-export const sectionTitles = [
-  "Section 1 - Introduction",
-  "Section 2 - Materials & Sourcing",
-  "Section 3 - Methodology & Reproducibility",
-  "Section 4 - Replication, Risk of Bias & Statistics",
-  "Section 5 - Reporting & Transparency",
-];
 
 interface RubricViewingPageProps {
   rubric: FullRubric;
@@ -84,12 +76,11 @@ export function RubricViewingPage({
         <StatsRow stats={stats} />
         <ReadOnlyNotice />
         {sectionTitles.map((title, idx) => (
-          <Paper key={idx} shadow="sm" withBorder p="lg">
-            <Section
-              title={title}
-              questions={rubric.questions.filter((q) => q.section === idx + 1)}
-            />
-          </Paper>
+          <QuestionSection
+            key={idx}
+            title={title}
+            questions={rubric.questions.filter((q) => q.section === idx + 1)}
+          />
         ))}
       </Stack>
     </Container>
@@ -290,22 +281,19 @@ function ReadOnlyNotice() {
   );
 }
 
-interface SectionProps {
+interface QuestionSectionProps {
   title: string;
   questions: RubricQuestion[];
 }
 
-function Section({ title, questions }: SectionProps) {
+function QuestionSection({ title, questions }: QuestionSectionProps) {
   const sortedQuestions = [...questions].sort((a, b) => a.index - b.index);
 
   return (
-    <Stack>
-      <Group>
-        <Title order={4}>{title}</Title>
-        <Badge color="gray" variant="light">
-          {questions.length} {questions.length === 1 ? "question" : "questions"}
-        </Badge>
-      </Group>
+    <RubricSection
+      title={title}
+      badge={`${questions.length} ${questions.length === 1 ? "question" : "questions"}`}
+    >
       {sortedQuestions.length === 0 ? (
         <Text c="dimmed">No questions</Text>
       ) : (
@@ -313,7 +301,7 @@ function Section({ title, questions }: SectionProps) {
           <Question key={idx} number={idx + 1} question={question} />
         ))
       )}
-    </Stack>
+    </RubricSection>
   );
 }
 
