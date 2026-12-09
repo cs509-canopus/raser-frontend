@@ -26,7 +26,7 @@ import {
 } from "@mantine/core";
 import { CiLock } from "react-icons/ci";
 
-const sectionTitles = [
+export const sectionTitles = [
   "Section 1 - Introduction",
   "Section 2 - Materials & Sourcing",
   "Section 3 - Methodology & Reproducibility",

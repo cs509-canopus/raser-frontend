@@ -1,4 +1,5 @@
-import { FullReview, FullRubric } from "@/types";
+import { FullReview, FullRubric, RubricQuestion } from "@/types";
+import { sectionTitles } from "@/app/rubrics/viewing-page";
 import { getRubric } from "@/lib/rubrics-api";
 import { getPaper } from "@/lib/papers-api";
 import { getIssue } from "@/lib/issues-api";
@@ -7,9 +8,11 @@ import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { ReactNode, useEffect, useState } from "react";
 import {
   Badge,
+  Box,
   Card,
   Container,
   Group,
+  Paper,
   SimpleGrid,
   Stack,
   Text,
@@ -125,8 +128,115 @@ export function ReviewReadingPage({ review }: ReviewReadingPageProps) {
           paperTitle={paperTitle}
         />
         <StatsRow stats={reviewStats(review, rubric)} />
+        {rubric === null ? (
+          <Text c="dimmed">Loading questions...</Text>
+        ) : (
+          sectionTitles.map((title, idx) => (
+            <Paper key={idx} shadow="sm" withBorder p="lg">
+              <Section
+                title={title}
+                questions={rubric.questions.filter(
+                  (q) => q.section === idx + 1,
+                )}
+                answers={review.answers.filter(
+                  (a) => a.questionSection === idx + 1,
+                )}
+              />
+            </Paper>
+          ))
+        )}
       </Stack>
     </Container>
+  );
+}
+
+type ReviewAnswer = FullReview["answers"][number];
+
+interface SectionProps {
+  title: string;
+  /** Rubric questions in this section */
+  questions: RubricQuestion[];
+  /** Review answers in this section */
+  answers: ReviewAnswer[];
+}
+
+function Section({ title, questions, answers }: SectionProps) {
+  const sortedQuestions = [...questions].sort((a, b) => a.index - b.index);
+  const sectionScore = answers.reduce((sum, a) => sum + (a.score ?? 0), 0);
+  const maxSectionScore = questions.length * MAX_ANSWER_SCORE;
+
+  return (
+    <Stack>
+      <Group>
+        <Title order={4}>{title}</Title>
+        <Badge color="gray" variant="light">
+          {sectionScore}/{maxSectionScore}
+        </Badge>
+      </Group>
+      {sortedQuestions.length === 0 ? (
+        <Text c="dimmed">No questions</Text>
+      ) : (
+        sortedQuestions.map((question, idx) => (
+          <Answer
+            key={idx}
+            number={idx + 1}
+            question={question}
+            answer={answers.find((a) => a.questionIndex === question.index)}
+          />
+        ))
+      )}
+    </Stack>
+  );
+}
+
+interface AnswerProps {
+  /** Question number within its section */
+  number: number;
+  question: RubricQuestion;
+  /** undefined if the review has no answer for this question */
+  answer: ReviewAnswer | undefined;
+}
+
+function Answer({ number, question, answer }: AnswerProps) {
+  const score = answer?.score ?? null;
+
+  return (
+    <Stack>
+      <Group justify="space-between" wrap="nowrap" align="flex-start">
+        <Group gap="xs" wrap="nowrap" align="flex-start">
+          <Text c="gray">{number}.</Text>
+          <Text>{question.question}</Text>
+        </Group>
+        <ScoreDots score={score} />
+      </Group>
+      <Card bg="gray.1">
+        <Text size="sm" c="gray.7">
+          {answer?.reasoning ?? "No explanation given"}
+        </Text>
+      </Card>
+    </Stack>
+  );
+}
+
+/** Row of circles with the first `score` filled in, followed by "score/max" */
+function ScoreDots({ score }: { score: number | null }) {
+  const filled = score ?? 0;
+
+  return (
+    <Group gap={4} wrap="nowrap">
+      {Array.from({ length: MAX_ANSWER_SCORE }, (_, i) => (
+        <Box
+          key={i}
+          w={12}
+          h={12}
+          bg={i < filled ? "dark" : "gray.3"}
+          style={{ borderRadius: "50%" }}
+        />
+      ))}
+      <Text size="sm" ml={4}>
+        {score ?? "–"}/{MAX_ANSWER_SCORE}
+      </Text>
+    </Group>
   );
 }
 
