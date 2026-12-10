@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { readReview } from "@/lib/reviews-api";
 import { LoadingPage } from "@/components/LoadingPage";
 import { FullReview } from "@/types";
+import { AccessReviewPage } from "@/app/reviews/access-page";
 
 export default function ReviewPage() {
   return (
@@ -25,7 +26,20 @@ function ReviewRouter() {
   }
 
   // Keyed by ID so all fetch state resets whenever the ID changes
-  return <ReviewView key={reviewID} reviewID={reviewID} />;
+  return <ReviewGate key={reviewID} reviewID={reviewID} />;
+}
+
+function ReviewGate({ reviewID }: { reviewID: string }) {
+  const [unlocked, setUnlocked] = useState(false);
+  if (!unlocked) {
+    return (
+      <AccessReviewPage
+        reviewID={reviewID}
+        onAccess={() => setUnlocked(true)}
+      />
+    );
+  }
+  return <ReviewView reviewID={reviewID} />;
 }
 
 function ReviewView({ reviewID }: { reviewID: string }) {

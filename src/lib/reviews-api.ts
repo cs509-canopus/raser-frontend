@@ -65,3 +65,26 @@ export function readReview(
 ): Promise<Result<ReadReviewResponse>> {
   return request<ReadReviewResponse>("GET", `/reviews/${reviewID}`);
 }
+
+// access review/ access rubric as a reviewer
+
+interface AccessReviewResponse {
+  reviewID: string;
+  rubricID: string;
+  paperID: string;
+  answers: {
+    score: number | null;
+    reasoning: string | null;
+  }[];
+}
+
+export function accessReview(
+  reviewID: string,
+  pin: string,
+): Promise<Result<AccessReviewResponse>> {
+  return request<AccessReviewResponse>("POST", `/reviews/${reviewID}/access`, {
+    body: {
+      pin: pin,
+    },
+  });
+}
