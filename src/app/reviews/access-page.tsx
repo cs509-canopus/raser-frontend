@@ -103,7 +103,10 @@ export function AccessReviewPage({ reviewID, onAccess }: AccessReviewProps) {
     setIsSubmitting(false);
 
     if (accessError) {
-      const errorType = "data" in accessError ? findErrorType(accessError.data) : "server-error";
+      const errorType =
+        "data" in accessError
+          ? findErrorType(accessError.data)
+          : "server-error";
       if (errorType === "link-not-found") {
         setLinkNotFounded(true);
         return;
