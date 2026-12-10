@@ -1,4 +1,4 @@
-import { backend } from "../src/axios-client";
+// import { backend } from "../src/axios-client";
 
 test("NEXT_PUBLIC_API_URL environment variable", () => {
   const apiEndpoint = process.env.NEXT_PUBLIC_API_URL;

@@ -8,7 +8,9 @@ interface GetIssueResponse {
   volumeNumber: number;
   issueNumber: number;
   createdAt: Date;
-  papers: string[];
+  papers: {
+    id: string;
+  }[];
 }
 
 export async function getIssue(
@@ -24,7 +26,7 @@ interface IssueInfo {
   issueNumber: number;
 }
 
-interface CreateIssueResult {
+interface CreateIssueResponse {
   issueID: string;
   volumeNumber: number;
   issueNumber: number;
@@ -35,8 +37,8 @@ interface CreateIssueResult {
 export async function createIssue(
   journalID: string,
   issueInfo: IssueInfo,
-): Promise<Result<CreateIssueResult>> {
-  return request<CreateIssueResult>("POST", `/journals/${journalID}/issues`, {
+): Promise<Result<CreateIssueResponse>> {
+  return request<CreateIssueResponse>("POST", `/journals/${journalID}/issues`, {
     body: issueInfo,
   });
 }

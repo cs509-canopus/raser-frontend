@@ -3,6 +3,14 @@
   height: 100vh;
 }
 
+/* Select mode: fill the parent (e.g. a full-screen modal body) instead of the
+   viewport, so only the results list scrolls */
+.embedded {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
 .body {
   display: flex;
   flex-direction: row;
@@ -33,6 +41,10 @@
    vertically and let the whole page scroll instead of the results list */
 @media (max-width: 48em) {
   .page {
+    height: auto;
+  }
+
+  .embedded {
     height: auto;
   }
 

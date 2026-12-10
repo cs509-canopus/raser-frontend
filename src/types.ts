@@ -28,7 +28,37 @@ export interface Issue {
   volumeNumber: number;
   issueNumber: number;
   createdAt: Date;
-  papers: string[];
+  papers: { id: string }[];
+}
+
+/**
+ * Response body for GetPaper lambda function at GET /papers/{paperID} on HTTP 200
+ */
+export interface Paper {
+  journalID: string;
+  issueID: string;
+  paperID: string;
+  title: string;
+  isClosed: boolean;
+  authors: string[];
+  publicationDate: string | null;
+  paperUrl: string | null;
+  reviews: ReviewSummary[];
+}
+
+export type ReviewStatus = "not-started" | "in-progress" | "completed";
+
+/**
+ * Summary of a review assigned to a paper. Element of `reviews` in the GetPaper
+ * response body.
+ */
+export interface ReviewSummary {
+  reviewID: string;
+  reviewerName: string | null;
+  rubricID: string;
+  rubricTitle: string;
+  deadline: string | null; // YYYY-MM-DD
+  status: ReviewStatus;
 }
 
 /**
@@ -68,6 +98,26 @@ export interface FullRubric {
   isFavorite: boolean;
   replacedByID: string | null;
   createdAt: Date;
+}
+
+/**
+ * Full review with answers. Response body for GetReview function at GET /reviews/{reviewID}
+ */
+export interface FullReview {
+  reviewID: string;
+  rubricID: string;
+  paperID: string;
+  deadline: Date | null;
+  createdAt: Date;
+  answers: {
+    questionSection: number;
+    questionIndex: number;
+    score: number | null;
+    reasoning: string | null;
+  }[];
+  totalScore: number | null;
+  reviewerName: string | null;
+  reviewerEmail: string | null;
 }
 
 export interface ErrorResponse {
