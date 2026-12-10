@@ -336,7 +336,11 @@ function TitleRow({
   handleClosePaper,
   handleWithdrawPaper,
 }: TitleRowProps) {
-  const [modalOpened, { open: openModal, close: closeModal }] =
+  // Modal for close paper
+  const [cModalOpened, { open: cOpenModal, close: cCloseModal }] =
+    useDisclosure(false);
+  // Modal for withdraw paper
+  const [wModalOpened, { open: wOpenModal, close: wCloseModal }] =
     useDisclosure(false);
 
   async function onClose() {
@@ -344,13 +348,15 @@ function TitleRow({
 
     // Close paper then close confirmation modal
     await handleClosePaper();
-    closeModal();
+    cCloseModal();
   }
 
   async function onWithdraw() {
     if (!handleWithdrawPaper) return;
 
+    // Withdraw paper then close confirmation modal
     await handleWithdrawPaper();
+    wCloseModal();
   }
 
   return (
@@ -382,14 +388,14 @@ function TitleRow({
           variant="outline"
           color="red"
           miw="fit-content"
-          onClick={openModal}
+          onClick={cOpenModal}
           disabled={handleClosePaper === undefined || status === "closed"}
         >
           Close Paper
         </Button>
 
         {status !== "withdrawn" && status !== "closed" && (
-          <Button color="red" variant="outline" onClick={onWithdraw}>
+          <Button color="red" variant="outline" onClick={wOpenModal}>
             Withdraw paper
           </Button>
         )}
@@ -397,9 +403,19 @@ function TitleRow({
 
       {handleClosePaper !== undefined && (
         <ConfirmationModal
-          opened={modalOpened}
-          closeModal={closeModal}
+          opened={cModalOpened}
+          closeModal={cCloseModal}
           action={onClose}
+          infoText="Closing a paper prevents you from assigning any more reviewers. Only do this if you are done requesting reviews for this paper."
+          confirmationText={paperTitle}
+        />
+      )}
+
+      {handleWithdrawPaper !== undefined && (
+        <ConfirmationModal
+          opened={wModalOpened}
+          closeModal={wCloseModal}
+          action={onWithdraw}
           infoText="Closing a paper prevents you from assigning any more reviewers. Only do this if you are done requesting reviews for this paper."
           confirmationText={paperTitle}
         />
