@@ -18,7 +18,6 @@ export interface PaperView {
   paperID: string;
   title?: string;
   isClosed: boolean;
-  isWithdrawn: boolean;
   authors?: string[];
   publicationDate?: string | null;
   paperUrl?: string | null;
@@ -103,8 +102,4 @@ export function getPaper(paperId: string): Promise<PaperView> {
 
 export function closePaper(paperId: string): Promise<{ paperID: string }> {
   return request(`/papers/${paperId}/close`, { method: "POST" });
-}
-
-export function withdrawPaper(paperId: string): Promise<{ paperID: string }> {
-  return request(`/papers/${paperId}/withdraw`, { method: "POST" });
 }

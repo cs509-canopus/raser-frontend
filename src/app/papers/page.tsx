@@ -16,7 +16,6 @@ import {
 import dayjs from "dayjs";
 import {
   closePaper,
-  withdrawPaper,
   getPaper,
   type PaperView,
   PapersApiError,
@@ -39,8 +38,6 @@ function PaperDetail() {
   const [error, setError] = useState<string | null>(null);
   const [closing, setClosing] = useState(false);
   const [closed, setClosed] = useState(false);
-  const [withdrawing, setWithdrawing] = useState(false);
-  const [withdrawn, setWithdrawn] = useState(false);
   const [journalName, setJournalName] = useState<string | null>(null);
   const [issueLabel, setIssueLabel] = useState<string | null>(null);
 
@@ -51,7 +48,6 @@ function PaperDetail() {
         if (cancelled) return;
         setPaper(p);
         setClosed(p.isClosed);
-        setWithdrawn(p.isWithdrawn);
 
         getIssue(p.issueID).then(async (res) => {
           if (cancelled) return;
@@ -91,23 +87,6 @@ function PaperDetail() {
       );
     } finally {
       setClosing(false);
-    }
-  }
-
-  async function handleWithdraw() {
-    setWithdrawing(true);
-    setError(null);
-    try {
-      await withdrawPaper(paperId);
-      setWithdrawn(true);
-    } catch (err) {
-      setError(
-        err instanceof PapersApiError
-          ? err.message
-          : "Failed to withdraw paper",
-      );
-    } finally {
-      setWithdrawing(false);
     }
   }
 
@@ -162,8 +141,8 @@ function PaperDetail() {
           <Stack gap={4}>
             <Group gap="sm" align="center">
               <Title order={2}>{title}</Title>
-              <Badge variant="light" color={closed || withdrawn ? "red" : "green"}>
-                {withdrawn ? "Withdrawn" : closed ? "Closed" : "Active"}
+              <Badge variant="light" color={closed ? "red" : "green"}>
+                {closed ? "Closed" : "Active"}
               </Badge>
             </Group>
             {details && (
@@ -185,27 +164,15 @@ function PaperDetail() {
                 Preview PDF
               </Button>
             )}
-            {paper.reviews.length > 0 ? (
-              <Button
-                color="red"
-                variant="outline"
-                disabled={closed}
-                loading={closing}
-                onClick={handleClose}
-              >
-                {closed ? "Closed" : "Close paper"}
-              </Button>
-            ) : (
-              <Button
-                color="red"
-                variant="outline"
-                disabled={withdrawn}
-                loading={withdrawing}
-                onClick={handleWithdraw}
-              >
-                {withdrawn ? "Withdrawn" : "Withdraw paper"}
-              </Button>
-            )}
+            <Button
+              color="red"
+              variant="outline"
+              disabled={closed}
+              loading={closing}
+              onClick={handleClose}
+            >
+              {closed ? "Closed" : "Close paper"}
+            </Button>
           </Group>
         </Group>
 
