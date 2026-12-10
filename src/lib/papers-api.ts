@@ -8,6 +8,7 @@ interface GetPaperResponse {
   paperID: string;
   title: string;
   isClosed: boolean;
+  isWithdrawn: boolean;
   authors: string[];
   publicationDate: string | null;
   paperUrl: string | null;
@@ -63,4 +64,16 @@ export function closePaper(
   paperId: string,
 ): Promise<Result<ClosePaperResponse>> {
   return request<ClosePaperResponse>("POST", `/papers/${paperId}/close`);
+}
+
+// Withdraw paper
+
+interface WithdrawPaperResponse {
+  paperID: string;
+}
+
+export function withdrawPaper(
+  paperId: string,
+): Promise<Result<WithdrawPaperResponse>> {
+  return request<WithdrawPaperResponse>("POST", `/papers/${paperId}/withdraw`);
 }
