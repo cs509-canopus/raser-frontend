@@ -25,7 +25,7 @@ import {
   RubricSearchPage,
 } from "@/app/rubrics/search-page";
 import Link from "next/link";
-import { closePaper, getPaper } from "@/lib/papers-api";
+import { closePaper, getPaper, withdrawPaper } from "@/lib/papers-api";
 import { getIssue } from "@/lib/issues-api";
 import { getJournal } from "@/lib/journals-api";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
@@ -46,6 +46,7 @@ import {
   type ReviewInfo,
 } from "@/lib/reviews-api";
 import { toFieldErrors } from "@/lib/request";
+import { PaperStatus, PaperStatusBubble } from "@/components/PaperStatusBubble";
 
 export default function PaperPage() {
   return (
@@ -65,6 +66,7 @@ function PaperDetail() {
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [closed, setClosed] = useState(false);
+  const [withdrawn, setWithdrawn] = useState(false);
   const [journalName, setJournalName] = useState<string | null>(null);
   const [issueLabel, setIssueLabel] = useState<string | null>(null);
   // Rubrics that can be assigned to a reviewer. null while loading
@@ -97,6 +99,7 @@ function PaperDetail() {
       if (cancelled) return;
       setPaper(result);
       setClosed(result.isClosed);
+      setWithdrawn(result.isWithdrawn);
 
       // Fetch the parent issue
       getIssue(result.issueID).then(({ result: issue, error }) => {
@@ -127,6 +130,16 @@ function PaperDetail() {
     }
 
     setClosed(true);
+  }
+
+  async function handleWithdraw() {
+    setError(null);
+    const { error } = await withdrawPaper(paperId);
+    if (error) {
+      setError("data" in error ? error.data : error.cause);
+      return;
+    }
+    setWithdrawn(true);
   }
 
   if (error && !paper) {
@@ -211,11 +224,13 @@ function PaperDetail() {
   const authors = paper.authors
     ? paper.authors.join(", ")
     : "No authors listed";
-  const status = closed
-    ? "closed"
-    : paper.reviews.length === 0
-      ? "active"
-      : "under-review";
+  const status = withdrawn
+    ? "withdrawn"
+    : closed
+      ? "closed"
+      : paper.reviews.length === 0
+        ? "active"
+        : "under-review";
 
   const breadcrumbParts = [
     {
@@ -246,6 +261,7 @@ function PaperDetail() {
         pdfUrl={pdfUrl ?? undefined}
         status={status}
         handleClosePaper={handleClose}
+        handleWithdrawPaper={handleWithdraw}
       />
 
       {error && (
@@ -300,8 +316,6 @@ function PaperDetail() {
   );
 }
 
-type PaperStatus = "active" | "under-review" | "closed";
-
 interface TitleRowProps {
   paperTitle: string;
   authors: string;
@@ -309,6 +323,7 @@ interface TitleRowProps {
   pdfUrl?: string;
   status: PaperStatus;
   handleClosePaper?: () => Promise<void>;
+  handleWithdrawPaper?: () => Promise<void>;
 }
 
 function TitleRow({
@@ -318,8 +333,13 @@ function TitleRow({
   pdfUrl,
   status,
   handleClosePaper,
+  handleWithdrawPaper,
 }: TitleRowProps) {
-  const [modalOpened, { open: openModal, close: closeModal }] =
+  // Modal for close paper
+  const [cModalOpened, { open: cOpenModal, close: cCloseModal }] =
+    useDisclosure(false);
+  // Modal for withdraw paper
+  const [wModalOpened, { open: wOpenModal, close: wCloseModal }] =
     useDisclosure(false);
 
   async function onClose() {
@@ -327,7 +347,15 @@ function TitleRow({
 
     // Close paper then close confirmation modal
     await handleClosePaper();
-    closeModal();
+    cCloseModal();
+  }
+
+  async function onWithdraw() {
+    if (!handleWithdrawPaper) return;
+
+    // Withdraw paper then close confirmation modal
+    await handleWithdrawPaper();
+    wCloseModal();
   }
 
   return (
@@ -359,49 +387,40 @@ function TitleRow({
           variant="outline"
           color="red"
           miw="fit-content"
-          onClick={openModal}
+          onClick={cOpenModal}
           disabled={handleClosePaper === undefined || status === "closed"}
         >
           Close Paper
         </Button>
+
+        {status !== "withdrawn" && status !== "closed" && (
+          <Button color="red" variant="outline" onClick={wOpenModal}>
+            Withdraw paper
+          </Button>
+        )}
       </Group>
 
       {handleClosePaper !== undefined && (
         <ConfirmationModal
-          opened={modalOpened}
-          closeModal={closeModal}
+          opened={cModalOpened}
+          closeModal={cCloseModal}
           action={onClose}
+          infoText="Closing a paper prevents you from assigning any more reviewers. Only do this if you are done requesting reviews for this paper."
+          confirmationText={paperTitle}
+        />
+      )}
+
+      {handleWithdrawPaper !== undefined && (
+        <ConfirmationModal
+          opened={wModalOpened}
+          closeModal={wCloseModal}
+          action={onWithdraw}
           infoText="Closing a paper prevents you from assigning any more reviewers. Only do this if you are done requesting reviews for this paper."
           confirmationText={paperTitle}
         />
       )}
     </Group>
   );
-}
-
-function PaperStatusBubble({ status }: { status: PaperStatus | null }) {
-  switch (status) {
-    case "active":
-      return (
-        <Badge color="green" variant="light">
-          Active
-        </Badge>
-      );
-    case "under-review":
-      return (
-        <Badge color="blue" variant="light">
-          Under review
-        </Badge>
-      );
-    case "closed":
-      return (
-        <Badge color="gray" variant="light">
-          Closed
-        </Badge>
-      );
-    case null:
-      return <></>;
-  }
 }
 
 const ASSIGN_REVIEWER_FIELDS = [

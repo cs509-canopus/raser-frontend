@@ -20,14 +20,20 @@ import { useForm } from "@mantine/form";
 import { useDisclosure } from "@mantine/hooks";
 import Link from "next/link";
 import { Issue, Paper } from "@/types";
-import { addPaper, closePaper, getPaper } from "@/lib/papers-api";
+import {
+  addPaper,
+  closePaper,
+  getPaper,
+  withdrawPaper,
+} from "@/lib/papers-api";
 import { deleteIssue, getIssue } from "@/lib/issues-api";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { getJournal } from "@/lib/journals-api";
+import { PaperStatusBubble } from "@/components/PaperStatusBubble";
 
-// title/authors are missing if the paper failed to load
+// title/authors/reviews are missing if the paper failed to load
 type IssuePaper = Pick<Paper, "paperID"> &
-  Partial<Pick<Paper, "title" | "authors">>;
+  Partial<Pick<Paper, "title" | "authors" | "reviews">>;
 
 export default function IssuePage() {
   return (
@@ -43,6 +49,7 @@ function IssueDetail() {
   const [loading, setLoading] = useState(true);
   const [papers, setPapers] = useState<IssuePaper[]>([]);
   const [closedIds, setClosedIds] = useState<Set<string>>(new Set());
+  const [withdrawnIds, setWithdrawnIds] = useState<Set<string>>(new Set());
   const [modalOpened, { open: openModal, close: closeModal }] =
     useDisclosure(false);
   const [error, setError] = useState<string | null>(null);
@@ -76,6 +83,10 @@ function IssueDetail() {
         result.papers.map(async ({ id: paperID }) => {
           const { result: paper, error: paperError } = await getPaper(paperID);
           if (paperError) return { paperID };
+          if (paper.isWithdrawn)
+            setWithdrawnIds((prev) => new Set(prev).add(paper.paperID));
+          if (paper.isClosed)
+            setClosedIds((prev) => new Set(prev).add(paper.paperID));
           return paper;
         }),
       );
@@ -159,6 +170,18 @@ function IssueDetail() {
     setClosedIds((prev) => new Set(prev).add(paperId));
   }
 
+  async function handleWithdraw(paperId: string) {
+    setClosingId(paperId);
+    setError(null);
+    const { result, error } = await withdrawPaper(paperId);
+    if (error) {
+      setError("data" in error ? error.data : error.cause);
+      return;
+    }
+    setWithdrawnIds((prev) => new Set(prev).add(result.paperID));
+    setClosingId(null);
+  }
+
   const breadcrumbParts = [
     {
       label: "Journals",
@@ -204,6 +227,15 @@ function IssueDetail() {
         <List spacing="sm" listStyleType="none">
           {papers.map((paper) => {
             const closed = closedIds.has(paper.paperID);
+            const withdrawn = withdrawnIds.has(paper.paperID);
+            const hasReviewers = paper.reviews && paper.reviews.length > 0;
+            const status = closed
+              ? "closed"
+              : withdrawn
+                ? "withdrawn"
+                : hasReviewers
+                  ? "under-review"
+                  : "active";
             return (
               <List.Item key={paper.paperID}>
                 <Card withBorder padding="sm" radius="md">
@@ -221,19 +253,30 @@ function IssueDetail() {
                       )}
                     </div>
                     <Group>
-                      <Badge color={closed ? "red" : "green"}>
-                        {closed ? "Closed" : "Active"}
-                      </Badge>
-                      <Button
-                        size="xs"
-                        color="red"
-                        variant="outline"
-                        disabled={closed}
-                        loading={closingId === paper.paperID}
-                        onClick={() => handleClose(paper.paperID)}
-                      >
-                        Close
-                      </Button>
+                      <PaperStatusBubble status={status} />
+                      {hasReviewers ? (
+                        <Button
+                          size="xs"
+                          color="red"
+                          variant="outline"
+                          disabled={closed}
+                          loading={closingId === paper.paperID}
+                          onClick={() => handleClose(paper.paperID)}
+                        >
+                          Close
+                        </Button>
+                      ) : (
+                        <Button
+                          size="xs"
+                          color="red"
+                          variant="outline"
+                          disabled={withdrawn}
+                          loading={closingId === paper.paperID}
+                          onClick={() => handleWithdraw(paper.paperID)}
+                        >
+                          Withdraw
+                        </Button>
+                      )}
                     </Group>
                   </Group>
                 </Card>
