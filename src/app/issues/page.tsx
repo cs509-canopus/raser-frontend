@@ -29,6 +29,7 @@ import {
 import { deleteIssue, getIssue } from "@/lib/issues-api";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { getJournal } from "@/lib/journals-api";
+import { PaperStatusBubble } from "@/components/PaperStatusBubble";
 
 // title/authors/reviews are missing if the paper failed to load
 type IssuePaper = Pick<Paper, "paperID"> &
@@ -82,6 +83,10 @@ function IssueDetail() {
         result.papers.map(async ({ id: paperID }) => {
           const { result: paper, error: paperError } = await getPaper(paperID);
           if (paperError) return { paperID };
+          if (paper.isWithdrawn)
+            setWithdrawnIds((prev) => new Set(prev).add(paper.paperID));
+          if (paper.isClosed)
+            setClosedIds((prev) => new Set(prev).add(paper.paperID));
           return paper;
         }),
       );
@@ -224,6 +229,13 @@ function IssueDetail() {
             const closed = closedIds.has(paper.paperID);
             const withdrawn = withdrawnIds.has(paper.paperID);
             const hasReviewers = paper.reviews && paper.reviews.length > 0;
+            const status = closed
+              ? "closed"
+              : withdrawn
+                ? "withdrawn"
+                : hasReviewers
+                  ? "under-review"
+                  : "active";
             return (
               <List.Item key={paper.paperID}>
                 <Card withBorder padding="sm" radius="md">
@@ -241,9 +253,7 @@ function IssueDetail() {
                       )}
                     </div>
                     <Group>
-                      <Badge color={closed || withdrawn ? "red" : "green"}>
-                        {withdrawn ? "Withdrawn" : closed ? "Closed" : "Active"}
-                      </Badge>
+                      <PaperStatusBubble status={status} />
                       {hasReviewers ? (
                         <Button
                           size="xs"
