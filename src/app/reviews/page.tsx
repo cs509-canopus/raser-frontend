@@ -7,6 +7,7 @@ import { readReview } from "@/lib/reviews-api";
 import { LoadingPage } from "@/components/LoadingPage";
 import { FullReview } from "@/types";
 import { AccessReviewPage } from "@/app/reviews/access-page";
+import { useAuthenticator } from "@aws-amplify/ui-react";
 
 export default function ReviewPage() {
   return (
@@ -29,8 +30,17 @@ function ReviewRouter() {
   return <ReviewGate key={reviewID} reviewID={reviewID} />;
 }
 
+// Logged in (journal editor): read the submitted review.
+// Logged out (reviewer from an invite link): enter the PIN first.
 function ReviewGate({ reviewID }: { reviewID: string }) {
+  const { authStatus } = useAuthenticator((ctx) => [ctx.authStatus]);
   const [unlocked, setUnlocked] = useState(false);
+
+  if (authStatus === "authenticated") {
+    return <ReviewView reviewID={reviewID} />;
+  }
+
+  // TODO: once unlocked, show the reviewer's rubric editing page instead
   if (!unlocked) {
     return (
       <AccessReviewPage
