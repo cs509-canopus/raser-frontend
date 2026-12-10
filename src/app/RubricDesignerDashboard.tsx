@@ -25,6 +25,7 @@ import { backend } from "@/axios-client";
 import { AxiosError } from "axios";
 import { useRouter } from "next/navigation";
 import { ConfirmationModal } from "@/components/ConfirmationModal";
+import { useDisclosure } from "@mantine/hooks";
 
 export default function RubricDesignerDashboard() {
   return (
@@ -60,6 +61,8 @@ function RubricDesignerView() {
 
   // fields for deleting rubrics
   const [deleteRubric, setDeleteRubric] = useState<Rubric | null>(null);
+  const [modalOpened, { open: openModal, close: closeModal }] =
+    useDisclosure(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -167,6 +170,7 @@ function RubricDesignerView() {
         console.error("Response data:", e.response?.data);
       }
     }
+    closeModal();
   };
 
   const handleDuplicate = async (rubric: Rubric) => {
@@ -375,8 +379,11 @@ function RubricDesignerView() {
 
       {/* DELETE RUBRIC CONFIRMATION MODAL */}
       <ConfirmationModal
-        opened={deleteRubric !== null}
-        closeModal={() => setDeleteRubric(null)}
+        opened={modalOpened}
+        closeModal={() => {
+          closeModal();
+          setDeleteRubric(null);
+        }}
         action={() => {
           if (deleteRubric) {
             handleDelete(deleteRubric);
@@ -416,7 +423,10 @@ function RubricDesignerView() {
               setDeprecateError(null);
             }}
             onEdit={(r) => router.push(`/rubrics/?id=${r.rubricID}`)}
-            onDelete={(rubric) => setDeleteRubric(rubric)}
+            onDelete={(rubric) => {
+              setDeleteRubric(rubric);
+              openModal();
+            }}
           />
         </Flex>
       </Container>
