@@ -26,6 +26,10 @@
 
             # Debugger
             vscode-js-debug
+            
+            # GitHub action runner
+            act
+            actionlint
           ];
 
           shellHook = ''
