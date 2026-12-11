@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 import { getPaper } from "@/lib/papers-api";
-import { readReview, accessReview } from "@/lib/reviews-api";
+import {
+  readReview,
+  accessReview,
+  AccessReviewResponse,
+} from "@/lib/reviews-api";
 import { getJournal } from "@/lib/journals-api";
 import {
   Container,
@@ -23,16 +27,6 @@ import {
 import { HiOutlineExclamationCircle } from "react-icons/hi";
 
 const PIN_LENGTH = 6;
-
-interface AccessReviewResponse {
-  reviewID: string;
-  rubricID: string;
-  paperID: string;
-  answers: {
-    score: number | null;
-    reasoning: string | null;
-  }[];
-}
 
 type AccessError =
   "incorrect-pin" | "expired" | "closed" | "server-error" | null;

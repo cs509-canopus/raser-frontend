@@ -7,6 +7,7 @@ import { getJournal } from "@/lib/journals-api";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { useEffect, useState } from "react";
 import { Stat, StatsRow } from "@/components/StatsRow";
+import { QualityBadge } from "@/components/QualityBadge";
 import {
   Badge,
   Box,
@@ -307,34 +308,6 @@ function reviewStats(review: FullReview, rubric: FullRubric | null): Stat[] {
       value: `${answeredCount} of ${questionCount}`,
     },
   ];
-}
-
-interface QualityBadgeProps {
-  score: number;
-  high: number;
-  low: number;
-}
-
-function QualityBadge({ score, high, low }: QualityBadgeProps) {
-  if (score >= high) {
-    return (
-      <Badge color="green" variant="light">
-        High quality
-      </Badge>
-    );
-  }
-  if (score <= low) {
-    return (
-      <Badge color="red" variant="light">
-        Low quality
-      </Badge>
-    );
-  }
-  return (
-    <Badge color="yellow" variant="light">
-      Medium quality
-    </Badge>
-  );
 }
 
 /** Returns "Review by <reviewer name>" if there is a reviewer name, or just "Review" */
