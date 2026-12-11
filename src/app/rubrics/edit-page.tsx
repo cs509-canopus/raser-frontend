@@ -103,7 +103,7 @@ export function RubricEditPage() {
               section: number;
               index: number;
               question: string | null;
-              scoreExplanations: string[] | string | null;
+              scoreExplanations: string[] | null;
             }>;
           }
         >(`/rubrics/${rubricID}`);
@@ -647,7 +647,6 @@ function QuestionCard({
         <Textarea
           label="Question"
           value={editedQuestion.question ?? ""}
-          value={editedQuestion.question ?? ""}
           onChange={(event) =>
             setEditedQuestion({
               ...editedQuestion,
@@ -670,21 +669,15 @@ function QuestionCard({
                 : ""
             }
             onChange={(event) => {
-              const explanations = [
-                ...(editedQuestion.scoreExplanations ?? []),
-                ...(editedQuestion.scoreExplanations ?? []),
-              ];
+              const explanations = Array.from(
+                { length: 5 },
+                (_, idx) => editedQuestion.scoreExplanations?.[idx] ?? "",
+              );
               explanations[index] = event.currentTarget.value;
-
-              // Put explanations into string of form "5 = ...; 4 = ...; 3 = ...; 2 = ...; 1 = ..."
-              const explanationString = explanations
-                .map((question, idx) => `${idx + 1} = ${question}`)
-                .reverse()
-                .join("; ");
 
               setEditedQuestion({
                 ...editedQuestion,
-                scoreExplanations: explanationString,
+                scoreExplanations: explanations,
               });
             }}
           />
