@@ -295,7 +295,7 @@ export function RubricEditPage() {
       await backend.post(`/rubrics/${rubricID}/publish`);
 
       // Navigate to the viewing page after successful publishing
-      router.push(`/rubrics/view?id=${rubricID}`);
+      router.push(`/rubrics/?id=${rubricID}`);
     } catch (err) {
       console.error("Error publishing rubric:", err);
 

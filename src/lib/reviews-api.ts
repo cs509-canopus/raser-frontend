@@ -1,3 +1,4 @@
+import { CompletedReview } from "@/types";
 import { request, Result } from "./request";
 import { backend } from "@/axios-client";
 import { FullReview, IncompleteReviewData } from "@/types";
@@ -71,15 +72,20 @@ export function readReview(
 
 // access review/ access rubric as a reviewer
 
-interface AccessReviewResponse {
+/** Response body for an accessed review that has not been completed yet */
+export interface InProgressReview {
   reviewID: string;
   rubricID: string;
   paperID: string;
+  pin: string;
+  completed: false;
   answers: {
     score: number | null;
     reasoning: string | null;
   }[];
 }
+
+export type AccessReviewResponse = InProgressReview | CompletedReview;
 
 export function accessReview(
   reviewID: string,

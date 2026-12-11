@@ -4,10 +4,11 @@ import { Suspense, useEffect, useState } from "react";
 import { ReviewReadingPage } from "./reading-page";
 import { ReviewingPage } from "./reviewer-page";
 import { useSearchParams } from "next/navigation";
-import { readReview } from "@/lib/reviews-api";
+import { readReview, AccessReviewResponse } from "@/lib/reviews-api";
 import { LoadingPage } from "@/components/LoadingPage";
 import { FullReview } from "@/types";
 import { AccessReviewPage } from "@/app/reviews/access-page";
+import { CompletedReviewPage } from "@/app/reviews/completed-page";
 import { useAuthenticator } from "@aws-amplify/ui-react";
 
 export default function ReviewPage() {
@@ -42,7 +43,7 @@ function ReviewGate({ reviewID }: { reviewID: string }) {
     return <ReviewView reviewID={reviewID} />;
   }
 
-  if (!unlocked) {
+  if (accessedReview === null) {
     return (
       <AccessReviewPage
         reviewID={reviewID}
