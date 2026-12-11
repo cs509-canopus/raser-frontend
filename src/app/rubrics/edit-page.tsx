@@ -33,6 +33,8 @@ export function RubricEditPage() {
   const [questions, setQuestions] = useState<RubricQuestion[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [publishing, setPublishing] = useState(false);
+  const [publishError, setPublishError] = useState<string | null>(null);
 
   // CREATE A NEW RUBRIC
   useEffect(() => {
@@ -47,7 +49,7 @@ export function RubricEditPage() {
 
       try {
         const response = await backend.post("/rubrics", {
-          name: "Untitled Rubric",
+          title: "Untitled Rubric",
           highQualityThreshold: 85,
           lowQualityThreshold: 50,
         });
@@ -197,6 +199,7 @@ export function RubricEditPage() {
         },
       );
 
+      // Store the question with its backend-assigned index.
       setQuestions((previous) => [...previous, response.data]);
     } catch (err) {
       console.error("Error adding question:", err);
@@ -239,16 +242,32 @@ export function RubricEditPage() {
         `/rubrics/${rubricID}/questions/${section}/${index}`,
       );
 
-      // Update local state after successful deletion
-      setQuestions((previous) =>
-        previous
-          .filter((q) => !(q.section === section && q.index === index))
-          .map((q) =>
-            q.section === section && q.index > index
-              ? { ...q, index: q.index - 1 }
-              : q,
-          ),
+      // Reload questions so the frontend reflects
+      // the actual indexes stored in the database.
+      const response = await backend.get<
+        Rubric & {
+          questions: Array<{
+            section: number;
+            index: number;
+            question: string | null;
+            scoreExplanations: string[] | string | null;
+          }>;
+        }
+      >(`/rubrics/${rubricID}`);
+
+      const updatedQuestions: RubricQuestion[] = response.data.questions.map(
+        (q) => ({
+          section: q.section,
+          index: q.index,
+          question: q.question ?? "",
+          scoreExplanations:
+            typeof q.scoreExplanations === "string"
+              ? JSON.parse(q.scoreExplanations)
+              : (q.scoreExplanations ?? []),
+        }),
       );
+
+      setQuestions(updatedQuestions);
     } catch (err) {
       console.error("Error deleting question:", err);
       throw err;
@@ -273,13 +292,28 @@ export function RubricEditPage() {
 
   // PUBLISH RUBRIC
   async function publishRubric() {
-    if (!rubricID) return;
+    if (!rubricID || publishing) return;
+
+    setPublishing(true);
+    setPublishError(null);
 
     try {
       await backend.post(`/rubrics/${rubricID}/publish`);
-      router.push(`/rubrics/view?id=${rubricID}`);
+
+      // Navigate to the viewing page after successful publishing
+      router.push(`/rubrics/?id=${rubricID}`);
     } catch (err) {
       console.error("Error publishing rubric:", err);
+
+      if (err instanceof AxiosError) {
+        setPublishError(
+          err.response?.data?.error ?? "Unable to publish rubric.",
+        );
+      } else {
+        setPublishError("Unable to publish rubric.");
+      }
+    } finally {
+      setPublishing(false);
     }
   }
 
@@ -324,12 +358,21 @@ export function RubricEditPage() {
               Delete Rubric
             </Button>
 
-            <Button color="green" onClick={publishRubric}>
+            <Button
+              color="green"
+              onClick={publishRubric}
+              loading={publishing}
+              disabled={publishing}
+            >
               Publish
             </Button>
           </Group>
         </Group>
-
+        {publishError && (
+          <Text c="red" size="sm">
+            {publishError}
+          </Text>
+        )}
         <Divider />
 
         {/* Rubric Details */}
@@ -492,7 +535,6 @@ function SectionCard({
       <Stack gap="md">
         <Title order={3}>Section {section}</Title>
 
-        {/* Display existing questions */}
         {sortedQuestions.map((question) => (
           <QuestionCard
             key={question.index}
@@ -502,8 +544,8 @@ function SectionCard({
           />
         ))}
 
-        {/* Automatically display an empty question if none exist */}
-        {sortedQuestions.length === 0 && (
+        {/* Show an add-question form if section is empty */}
+        {sortedQuestions.length === 0 && !addingQuestion && (
           <AddQuestionCard
             section={section}
             index={nextIndex}
@@ -513,15 +555,17 @@ function SectionCard({
           />
         )}
 
-        {/* Allow adding additional questions */}
-        {addingQuestion ? (
+        {/* Add additional questions */}
+        {addingQuestion && (
           <AddQuestionCard
             section={section}
             index={nextIndex}
             onAdd={onAddQuestion}
             onCancel={() => setAddingQuestion(false)}
           />
-        ) : (
+        )}
+
+        {!addingQuestion && sortedQuestions.length > 0 && (
           <Button
             variant="light"
             color="dark"
@@ -551,23 +595,35 @@ function QuestionCard({
 
   async function handleSave() {
     setSaving(true);
-    await onSave(editedQuestion);
-    setSaving(false);
+
+    try {
+      await onSave(editedQuestion);
+    } catch (err) {
+      console.error("Error saving question:", err);
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function handleDelete() {
     if (!window.confirm("Delete this question?")) return;
 
     setDeleting(true);
-    await onDelete(question.section, question.index);
-    setDeleting(false);
+
+    try {
+      await onDelete(question.section, question.index);
+    } catch (err) {
+      console.error("Error deleting question:", err);
+    } finally {
+      setDeleting(false);
+    }
   }
 
   return (
     <Paper withBorder p="md" radius="md">
       <Stack gap="sm">
         <Group justify="space-between">
-          <Title order={5}>Question {question.index + 1}</Title>
+          <Title order={5}>Question {question.index}</Title>
 
           <Button
             color="red"
@@ -599,11 +655,7 @@ function QuestionCard({
           <Textarea
             key={index}
             label={`Score ${index + 1}`}
-            value={
-              editedQuestion.scoreExplanations
-                ? editedQuestion.scoreExplanations[index]
-                : ""
-            }
+            value={editedQuestion.scoreExplanations?.[index] ?? ""}
             onChange={(event) => {
               const explanations = [
                 ...(editedQuestion.scoreExplanations ?? []),

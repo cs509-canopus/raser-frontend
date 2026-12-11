@@ -12,7 +12,6 @@ import {
   CopyButton,
   Group,
   Paper,
-  ScrollArea,
   Stack,
   Text,
   Title,
