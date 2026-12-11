@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { ReviewReadingPage } from "./reading-page";
+import { ReviewingPage } from "./reviewer-page";
 import { useSearchParams } from "next/navigation";
 import { readReview } from "@/lib/reviews-api";
 import { LoadingPage } from "@/components/LoadingPage";
@@ -49,14 +50,9 @@ function ReviewGate({ reviewID }: { reviewID: string }) {
     );
   }
 
-  // TODO: replace with review editing page, but only if the review is not completed
-  return (
-    <div>
-      <h1>Review editing page</h1>
-    </div>
-  );
+  return <ReviewingPage reviewID={reviewID} />;
 
-  // return <ReviewView reviewID={reviewID} />;
+  //  return <ReviewView reviewID={reviewID} />;
 }
 
 function ReviewView({ reviewID }: { reviewID: string }) {

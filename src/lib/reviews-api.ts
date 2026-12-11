@@ -1,4 +1,7 @@
 import { request, Result } from "./request";
+import { backend } from "@/axios-client";
+import { FullReview, IncompleteReviewData } from "@/types";
+
 
 // Assign reviewer
 
@@ -87,4 +90,70 @@ export function accessReview(
       pin: pin,
     },
   });
+}
+
+export async function getReviewerReview(
+  reviewID: string,
+  pin: string
+) {
+  try {
+    const response = await backend.post<FullReview>(
+      `/reviews/${reviewID}/reviewer-data`,
+      { pin }
+    );
+
+    return {
+      result: response.data,
+      error: null,
+    };
+  } catch (error: any) {
+    return {
+      result: null,
+      error: error.response?.data?.error ?? "Unable to load review.",
+    };
+  }
+}
+
+export async function saveReviewAnswers(
+  reviewID: string,
+  answers: FullReview["answers"]
+) {
+  const response = await backend.post(
+    `/reviews/${reviewID}/answers`,
+    { answers }
+  );
+
+  return response.data;
+}
+
+export async function completeReview(
+  reviewID: string,
+) {
+  const response = await backend.post(
+    `/reviews/${reviewID}/complete`,
+    { reviewID }
+  );
+
+  return response.data;
+}
+
+export async function getIncompleteReview(
+  reviewID: string
+) {
+  try {
+    const response = await backend.post<IncompleteReviewData>(
+      `/reviews/${reviewID}/incomplete`,
+      { reviewID }
+    );
+
+    return {
+      result: response.data,
+      error: null,
+    };
+  } catch (error: any) {
+    return {
+      result: null,
+      error: error.response?.data?.error ?? "Unable to load incomplete review.",
+    };
+  }
 }
