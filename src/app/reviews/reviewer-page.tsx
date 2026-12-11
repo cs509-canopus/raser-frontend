@@ -74,7 +74,7 @@ export function ReviewingPage({ reviewID, pin }: ReviewingPageProps) {
     return () => {
       cancelled = true;
     };
-  }, [reviewID]);
+  }, [reviewID, pin]);
 
   if (loading) {
     return <LoadingPage loadingText="Loading review..." />;

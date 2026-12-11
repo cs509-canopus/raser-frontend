@@ -160,13 +160,19 @@ export function RubricEditPage() {
       await backend.patch(`/rubrics/${rubricID}`, updatedFields);
 
       setRubric((previous) =>
-        previous ? { 
-          ...previous, 
-          ...updatedFields,
-          title: updatedFields.name ?? previous.title,
-          highQualityThreshold: updatedFields.highQualityThreshold ?? previous.highQualityThreshold,
-          lowQualityThreshold: updatedFields.lowQualityThreshold ?? previous.lowQualityThreshold,
-        } : previous
+        previous
+          ? {
+              ...previous,
+              ...updatedFields,
+              title: updatedFields.name ?? previous.title,
+              highQualityThreshold:
+                updatedFields.highQualityThreshold ??
+                previous.highQualityThreshold,
+              lowQualityThreshold:
+                updatedFields.lowQualityThreshold ??
+                previous.lowQualityThreshold,
+            }
+          : previous,
       );
     } catch (err) {
       console.error("Error editing rubric:", err);
