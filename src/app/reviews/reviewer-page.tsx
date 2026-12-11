@@ -222,7 +222,7 @@ function ReviewingForm({
       // Save the latest answers before completing.
       await saveReviewAnswers(reviewID, answers, pin);
 
-      await completeReview(reviewID);
+      await completeReview(reviewID, pin);
 
       setCompleted(true);
       setSuccess("Your review has been submitted successfully.");
