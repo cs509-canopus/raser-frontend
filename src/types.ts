@@ -120,6 +120,15 @@ export interface FullReview {
   reviewerEmail: string | null;
 }
 
+// Incomplete review data returned from the backend for a reviewer to continue their review
+export interface IncompleteReviewData {
+  reviewID: string;
+  completed: boolean;
+  paperTitle: string;
+  rubric: FullRubric;
+  answers: FullReview["answers"];
+}
+
 export interface ErrorResponse {
   error: string;
 }
