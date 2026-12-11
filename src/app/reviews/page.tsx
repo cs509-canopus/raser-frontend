@@ -36,6 +36,7 @@ function ReviewRouter() {
 function ReviewGate({ reviewID }: { reviewID: string }) {
   const { authStatus } = useAuthenticator((ctx) => [ctx.authStatus]);
   const [unlocked, setUnlocked] = useState(false);
+  const [pin, setPin] = useState("");
 
   if (authStatus === "authenticated") {
     return <ReviewView reviewID={reviewID} />;
@@ -45,12 +46,15 @@ function ReviewGate({ reviewID }: { reviewID: string }) {
     return (
       <AccessReviewPage
         reviewID={reviewID}
-        onAccess={() => setUnlocked(true)}
+        onAccess={(_, pin) => {
+          setUnlocked(true);
+          setPin(pin);
+        }}
       />
     );
   }
 
-  return <ReviewingPage reviewID={reviewID} />;
+  return <ReviewingPage reviewID={reviewID} pin={pin} />;
 
   //  return <ReviewView reviewID={reviewID} />;
 }

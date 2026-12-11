@@ -17,7 +17,7 @@ import {
 
 import { FullRubric, FullReview, IncompleteReviewData } from "@/types";
 import {
-  getIncompleteReview,
+  accessReview,
   saveReviewAnswers,
   completeReview,
 } from "@/lib/reviews-api";
@@ -30,10 +30,11 @@ type ReviewingRubric = Pick<FullRubric, "title" | "questions">;
 
 interface ReviewingPageProps {
   reviewID: string;
+  pin: string;
 }
 
 // Fetch all review information using only reviewID.
-export function ReviewingPage({ reviewID }: ReviewingPageProps) {
+export function ReviewingPage({ reviewID, pin }: ReviewingPageProps) {
   const [review, setReview] = useState<IncompleteReviewData | null>(null);
 
   const [loading, setLoading] = useState(true);
@@ -44,7 +45,7 @@ export function ReviewingPage({ reviewID }: ReviewingPageProps) {
 
     async function fetchReview() {
       try {
-        const { result, error } = await getIncompleteReview(reviewID);
+        const { result, error } = await accessReview(reviewID, pin);
 
         if (cancelled) return;
 
