@@ -2,12 +2,12 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { ReviewReadingPage } from "./reading-page";
+import { ReviewingPage } from "./reviewer-page";
 import { useSearchParams } from "next/navigation";
-import { readReview, AccessReviewResponse } from "@/lib/reviews-api";
+import { readReview } from "@/lib/reviews-api";
 import { LoadingPage } from "@/components/LoadingPage";
 import { FullReview } from "@/types";
 import { AccessReviewPage } from "@/app/reviews/access-page";
-import { CompletedReviewPage } from "@/app/reviews/completed-page";
 import { useAuthenticator } from "@aws-amplify/ui-react";
 
 export default function ReviewPage() {
@@ -35,33 +35,28 @@ function ReviewRouter() {
 // Logged out (reviewer from an invite link): enter the PIN first.
 function ReviewGate({ reviewID }: { reviewID: string }) {
   const { authStatus } = useAuthenticator((ctx) => [ctx.authStatus]);
-  // Review returned once the reviewer enters the correct PIN. null while locked
-  const [accessedReview, setAccessedReview] =
-    useState<AccessReviewResponse | null>(null);
+  const [unlocked, setUnlocked] = useState(false);
+  const [pin, setPin] = useState("");
 
   if (authStatus === "authenticated") {
     return <ReviewView reviewID={reviewID} />;
   }
 
-  if (accessedReview === null) {
+  if (!unlocked) {
     return (
       <AccessReviewPage
         reviewID={reviewID}
-        onAccess={(review) => setAccessedReview(review)}
+        onAccess={(_, pin) => {
+          setUnlocked(true);
+          setPin(pin);
+        }}
       />
     );
   }
 
-  if (accessedReview.completed) {
-    return <CompletedReviewPage review={accessedReview} />;
-  }
+  return <ReviewingPage reviewID={reviewID} pin={pin} />;
 
-  // TODO: replace with review editing page
-  return (
-    <div>
-      <h1>Review editing page</h1>
-    </div>
-  );
+  //  return <ReviewView reviewID={reviewID} />;
 }
 
 function ReviewView({ reviewID }: { reviewID: string }) {
