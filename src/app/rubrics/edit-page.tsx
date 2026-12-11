@@ -33,6 +33,8 @@ export function RubricEditPage() {
   const [questions, setQuestions] = useState<RubricQuestion[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [publishing, setPublishing] = useState(false);
+  const [publishError, setPublishError] = useState<string | null>(null);
 
 
   // CREATE A NEW RUBRIC
@@ -302,14 +304,29 @@ export function RubricEditPage() {
 
   // PUBLISH RUBRIC
   async function publishRubric() {
-    if (!rubricID) return;
+    if (!rubricID || publishing) return;
+
+    setPublishing(true);
+    setPublishError(null);
 
     try {
       await backend.post(`/rubrics/${rubricID}/publish`);
+
+      // Navigate to the viewing page after successful publishing
       router.push(`/rubrics/view?id=${rubricID}`);
 
     } catch (err) {
       console.error("Error publishing rubric:", err);
+
+      if (err instanceof AxiosError) {
+        setPublishError(
+          err.response?.data?.error ?? "Unable to publish rubric."
+        );
+      } else {
+        setPublishError("Unable to publish rubric.");
+      }
+    } finally {
+      setPublishing(false);
     }
   }
 
@@ -364,12 +381,21 @@ export function RubricEditPage() {
               Delete Rubric
             </Button>
 
-            <Button color="green" onClick={publishRubric}>
+            <Button
+              color="green"
+              onClick={publishRubric}
+              loading={publishing}
+              disabled={publishing}
+            >
               Publish
             </Button>
           </Group>
         </Group>
-
+          {publishError && (
+            <Text c="red" size="sm">
+              {publishError}
+            </Text>
+          )}
         <Divider />
 
         {/* Rubric Details */}
