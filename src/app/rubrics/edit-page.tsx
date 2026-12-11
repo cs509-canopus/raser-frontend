@@ -194,11 +194,7 @@ export function RubricEditPage() {
       );
 
       // Store the question with its backend-assigned index.
-      setQuestions((previous) => [
-        ...previous,
-        response.data,
-      ]);
-
+      setQuestions((previous) => [...previous, response.data]);
     } catch (err) {
       console.error("Error adding question:", err);
       throw err;
@@ -242,33 +238,35 @@ export function RubricEditPage() {
 
       // Reload questions so the frontend reflects
       // the actual indexes stored in the database.
-      const response = await backend.get<Rubric & {
-        questions: Array<{
-          section: number;
-          index: number;
-          question: string | null;
-          scoreExplanations: string[] | string | null;
-        }>;
-      }>(`/rubrics/${rubricID}`);
+      const response = await backend.get<
+        Rubric & {
+          questions: Array<{
+            section: number;
+            index: number;
+            question: string | null;
+            scoreExplanations: string[] | string | null;
+          }>;
+        }
+      >(`/rubrics/${rubricID}`);
 
-      const updatedQuestions: RubricQuestion[] =
-        response.data.questions.map((q) => ({
+      const updatedQuestions: RubricQuestion[] = response.data.questions.map(
+        (q) => ({
           section: q.section,
           index: q.index,
           question: q.question ?? "",
           scoreExplanations:
             typeof q.scoreExplanations === "string"
               ? JSON.parse(q.scoreExplanations)
-              : q.scoreExplanations ?? [],
-        }));
+              : (q.scoreExplanations ?? []),
+        }),
+      );
 
       setQuestions(updatedQuestions);
-
     } catch (err) {
       console.error("Error deleting question:", err);
       throw err;
     }
-}
+  }
 
   // DELETE RUBRIC
   async function deleteRubric() {
@@ -303,7 +301,7 @@ export function RubricEditPage() {
 
       if (err instanceof AxiosError) {
         setPublishError(
-          err.response?.data?.error ?? "Unable to publish rubric."
+          err.response?.data?.error ?? "Unable to publish rubric.",
         );
       } else {
         setPublishError("Unable to publish rubric.");
@@ -364,11 +362,11 @@ export function RubricEditPage() {
             </Button>
           </Group>
         </Group>
-          {publishError && (
-            <Text c="red" size="sm">
-              {publishError}
-            </Text>
-          )}
+        {publishError && (
+          <Text c="red" size="sm">
+            {publishError}
+          </Text>
+        )}
         <Divider />
 
         {/* Rubric Details */}
@@ -386,9 +384,7 @@ export function RubricEditPage() {
                   title: event.currentTarget.value,
                 })
               }
-              onBlur={() =>
-                editRubric({ name: rubric.title })
-              }
+              onBlur={() => editRubric({ name: rubric.title })}
             />
 
             <Group grow>
@@ -621,9 +617,7 @@ function QuestionCard({
     <Paper withBorder p="md" radius="md">
       <Stack gap="sm">
         <Group justify="space-between">
-          <Title order={5}>
-            Question {question.index}
-          </Title>
+          <Title order={5}>Question {question.index}</Title>
 
           <Button
             color="red"

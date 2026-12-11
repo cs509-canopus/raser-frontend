@@ -1,7 +1,7 @@
 import { request, Result } from "./request";
 import { backend } from "@/axios-client";
 import { FullReview, IncompleteReviewData } from "@/types";
-
+import { AxiosError } from "axios";
 
 // Assign reviewer
 
@@ -92,68 +92,64 @@ export function accessReview(
   });
 }
 
-export async function getReviewerReview(
-  reviewID: string,
-  pin: string
-) {
+export async function getReviewerReview(reviewID: string, pin: string) {
   try {
     const response = await backend.post<FullReview>(
       `/reviews/${reviewID}/reviewer-data`,
-      { pin }
+      { pin },
     );
 
     return {
       result: response.data,
       error: null,
     };
-  } catch (error: any) {
-    return {
-      result: null,
-      error: error.response?.data?.error ?? "Unable to load review.",
-    };
+  } catch (error) {
+    if (error instanceof AxiosError) {
+      return {
+        result: null,
+        error: error.response?.data?.error ?? "Unable to load review.",
+      };
+    }
   }
 }
 
 export async function saveReviewAnswers(
   reviewID: string,
-  answers: FullReview["answers"]
+  answers: FullReview["answers"],
 ) {
-  const response = await backend.post(
-    `/reviews/${reviewID}/answers`,
-    { answers }
-  );
+  const response = await backend.post(`/reviews/${reviewID}/answers`, {
+    answers,
+  });
 
   return response.data;
 }
 
-export async function completeReview(
-  reviewID: string,
-) {
-  const response = await backend.post(
-    `/reviews/${reviewID}/complete`,
-    { reviewID }
-  );
+export async function completeReview(reviewID: string) {
+  const response = await backend.post(`/reviews/${reviewID}/complete`, {
+    reviewID,
+  });
 
   return response.data;
 }
 
-export async function getIncompleteReview(
-  reviewID: string
-) {
+export async function getIncompleteReview(reviewID: string) {
   try {
     const response = await backend.post<IncompleteReviewData>(
       `/reviews/${reviewID}/incomplete`,
-      { reviewID }
+      { reviewID },
     );
 
     return {
       result: response.data,
       error: null,
     };
-  } catch (error: any) {
-    return {
-      result: null,
-      error: error.response?.data?.error ?? "Unable to load incomplete review.",
-    };
+  } catch (error) {
+    if (error instanceof AxiosError) {
+      return {
+        result: null,
+        error:
+          error.response?.data?.error ?? "Unable to load incomplete review.",
+      };
+    }
   }
 }

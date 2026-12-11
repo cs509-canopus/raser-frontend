@@ -15,7 +15,7 @@ import {
   Alert,
 } from "@mantine/core";
 
-import { FullRubric, FullReview, IncompleteReviewData} from "@/types";
+import { FullRubric, FullReview, IncompleteReviewData } from "@/types";
 import {
   getIncompleteReview,
   saveReviewAnswers,
@@ -26,21 +26,15 @@ import { LoadingPage } from "@/components/LoadingPage";
 
 type ReviewAnswer = FullReview["answers"][number];
 
-type ReviewingRubric = Pick<
-  FullRubric,
-  "title" | "questions"
->;
+type ReviewingRubric = Pick<FullRubric, "title" | "questions">;
 
 interface ReviewingPageProps {
   reviewID: string;
 }
 
 // Fetch all review information using only reviewID.
-export function ReviewingPage({
-  reviewID,
-}: ReviewingPageProps) {
-  const [review, setReview] =
-    useState<IncompleteReviewData | null>(null);
+export function ReviewingPage({ reviewID }: ReviewingPageProps) {
+  const [review, setReview] = useState<IncompleteReviewData | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -50,8 +44,7 @@ export function ReviewingPage({
 
     async function fetchReview() {
       try {
-        const { result, error } =
-          await getIncompleteReview(reviewID);
+        const { result, error } = await getIncompleteReview(reviewID);
 
         if (cancelled) return;
 
@@ -82,17 +75,13 @@ export function ReviewingPage({
   }, [reviewID]);
 
   if (loading) {
-    return (
-      <LoadingPage loadingText="Loading review..." />
-    );
+    return <LoadingPage loadingText="Loading review..." />;
   }
 
   if (error || !review) {
     return (
       <Container size="lg" py="xl">
-        <Alert color="red">
-          {error ?? "Review not found."}
-        </Alert>
+        <Alert color="red">{error ?? "Review not found."}</Alert>
       </Container>
     );
   }
@@ -100,9 +89,7 @@ export function ReviewingPage({
   if (review.completed) {
     return (
       <Container size="lg" py="xl">
-        <Alert color="green">
-          This review has already been submitted.
-        </Alert>
+        <Alert color="green">This review has already been submitted.</Alert>
       </Container>
     );
   }
@@ -131,8 +118,7 @@ function ReviewingForm({
   paperTitle,
   initialAnswers,
 }: ReviewingFormProps) {
-  const [answers, setAnswers] =
-    useState<ReviewAnswer[]>(initialAnswers);
+  const [answers, setAnswers] = useState<ReviewAnswer[]>(initialAnswers);
 
   const [saving, setSaving] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -142,15 +128,11 @@ function ReviewingForm({
 
   const [completed, setCompleted] = useState(false);
 
-  function getAnswer(
-    section: number,
-    index: number,
-  ): ReviewAnswer {
+  function getAnswer(section: number, index: number): ReviewAnswer {
     return (
       answers.find(
         (answer) =>
-          answer.questionSection === section &&
-          answer.questionIndex === index,
+          answer.questionSection === section && answer.questionIndex === index,
       ) ?? {
         questionSection: section,
         questionIndex: index,
@@ -168,8 +150,7 @@ function ReviewingForm({
     setAnswers((previous) => {
       const existing = previous.findIndex(
         (answer) =>
-          answer.questionSection === section &&
-          answer.questionIndex === index,
+          answer.questionSection === section && answer.questionIndex === index,
       );
 
       if (existing === -1) {
@@ -186,9 +167,7 @@ function ReviewingForm({
       }
 
       return previous.map((answer, i) =>
-        i === existing
-          ? { ...answer, ...updates }
-          : answer,
+        i === existing ? { ...answer, ...updates } : answer,
       );
     });
 
@@ -208,9 +187,7 @@ function ReviewingForm({
       setSuccess("Your progress has been saved.");
     } catch (err) {
       console.error("Error saving review:", err);
-      setError(
-        "Unable to save your review. Please try again.",
-      );
+      setError("Unable to save your review. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -219,19 +196,11 @@ function ReviewingForm({
   async function handleSubmit() {
     if (submitting || saving || completed) return;
 
-    const missingAnswers = rubric.questions.filter(
-      (question) => {
-        const answer = getAnswer(
-          question.section,
-          question.index,
-        );
+    const missingAnswers = rubric.questions.filter((question) => {
+      const answer = getAnswer(question.section, question.index);
 
-        return (
-          answer.score === null ||
-          !answer.reasoning?.trim()
-        );
-      },
-    );
+      return answer.score === null || !answer.reasoning?.trim();
+    });
 
     if (missingAnswers.length > 0) {
       setError(
@@ -251,14 +220,10 @@ function ReviewingForm({
       await completeReview(reviewID);
 
       setCompleted(true);
-      setSuccess(
-        "Your review has been submitted successfully.",
-      );
+      setSuccess("Your review has been submitted successfully.");
     } catch (err) {
       console.error("Error submitting review:", err);
-      setError(
-        "Unable to submit your review. Please try again.",
-      );
+      setError("Unable to submit your review. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -266,32 +231,20 @@ function ReviewingForm({
 
   const sections = [1, 2, 3, 4, 5];
 
-  const answeredCount = rubric.questions.filter(
-    (question) => {
-      const answer = getAnswer(
-        question.section,
-        question.index,
-      );
+  const answeredCount = rubric.questions.filter((question) => {
+    const answer = getAnswer(question.section, question.index);
 
-      return (
-        answer.score !== null &&
-        Boolean(answer.reasoning?.trim())
-      );
-    },
-  ).length;
+    return answer.score !== null && Boolean(answer.reasoning?.trim());
+  }).length;
 
   return (
     <Container size="lg" py="xl">
       <Stack gap="lg">
         <Group justify="space-between">
           <Stack gap={4}>
-            <Title order={2}>
-              {rubric.title}
-            </Title>
+            <Title order={2}>{rubric.title}</Title>
 
-            <Text c="dimmed">
-              Reviewing: {paperTitle}
-            </Text>
+            <Text c="dimmed">Reviewing: {paperTitle}</Text>
           </Stack>
 
           <Text c="dimmed" size="sm">
@@ -301,17 +254,9 @@ function ReviewingForm({
 
         <Divider />
 
-        {error && (
-          <Alert color="red">
-            {error}
-          </Alert>
-        )}
+        {error && <Alert color="red">{error}</Alert>}
 
-        {success && (
-          <Alert color="green">
-            {success}
-          </Alert>
-        )}
+        {success && <Alert color="green">{success}</Alert>}
 
         {sections.map((section) => {
           const questions = rubric.questions
@@ -321,22 +266,12 @@ function ReviewingForm({
           if (questions.length === 0) return null;
 
           return (
-            <Paper
-              key={section}
-              withBorder
-              shadow="xs"
-              p="lg"
-            >
+            <Paper key={section} withBorder shadow="xs" p="lg">
               <Stack gap="md">
-                <Title order={3}>
-                  Section {section}
-                </Title>
+                <Title order={3}>Section {section}</Title>
 
                 {questions.map((question) => {
-                  const answer = getAnswer(
-                    question.section,
-                    question.index,
-                  );
+                  const answer = getAnswer(question.section, question.index);
 
                   return (
                     <Paper
@@ -346,19 +281,13 @@ function ReviewingForm({
                       p="md"
                     >
                       <Stack gap="sm">
-                        <Title order={5}>
-                          Question {question.index + 1}
-                        </Title>
+                        <Title order={5}>Question {question.index + 1}</Title>
 
-                        <Text>
-                          {question.question}
-                        </Text>
+                        <Text>{question.question}</Text>
 
                         <Divider />
 
-                        <Title order={6}>
-                          Rating Explanations
-                        </Title>
+                        <Title order={6}>Rating Explanations</Title>
 
                         {question.scoreExplanations.map(
                           (explanation, index) => (
@@ -367,9 +296,7 @@ function ReviewingForm({
                               p="sm"
                               radius="sm"
                               bg={
-                                answer.score === index + 1
-                                  ? "blue.0"
-                                  : "gray.0"
+                                answer.score === index + 1 ? "blue.0" : "gray.0"
                               }
                               withBorder
                             >
@@ -378,8 +305,7 @@ function ReviewingForm({
                               </Text>
 
                               <Text size="sm">
-                                {explanation ||
-                                  "No explanation provided."}
+                                {explanation || "No explanation provided."}
                               </Text>
                             </Paper>
                           ),
@@ -395,16 +321,12 @@ function ReviewingForm({
                             { value: "4", label: "4" },
                             { value: "5", label: "5" },
                           ]}
-                          value={
-                            answer.score?.toString() ?? null
-                          }
+                          value={answer.score?.toString() ?? null}
                           onChange={(value) => {
                             if (value !== null) {
-                              updateAnswer(
-                                question.section,
-                                question.index,
-                                { score: Number(value) },
-                              );
+                              updateAnswer(question.section, question.index, {
+                                score: Number(value),
+                              });
                             }
                           }}
                           disabled={completed}
@@ -416,14 +338,9 @@ function ReviewingForm({
                           minRows={3}
                           value={answer.reasoning ?? ""}
                           onChange={(event) =>
-                            updateAnswer(
-                              question.section,
-                              question.index,
-                              {
-                                reasoning:
-                                  event.currentTarget.value,
-                              },
-                            )
+                            updateAnswer(question.section, question.index, {
+                              reasoning: event.currentTarget.value,
+                            })
                           }
                           disabled={completed}
                         />
