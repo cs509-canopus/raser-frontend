@@ -23,7 +23,6 @@ import {
 } from "react-icons/hi2";
 import { backend } from "@/axios-client";
 import { AxiosError } from "axios";
-import { ErrorResponse } from "@/types";
 import { useRouter } from "next/navigation";
 import { ConfirmationModal } from "@/components/ConfirmationModal";
 
@@ -38,7 +37,7 @@ export default function RubricDesignerDashboard() {
 function RubricDesignerView() {
   const router = useRouter();
   const [rubrics, setRubrics] = useState<Rubric[]>([]);
-  const [error, setError] = useState<ErrorResponse | null>(null);
+  // const [error, setError] = useState<ErrorResponse | null>(null);
   const [createModalOpen, setCreateModalOpen] = useState(false);
 
   // fields for create modal
@@ -86,7 +85,7 @@ function RubricDesignerView() {
       } catch (e) {
         console.log(`Error fetching rubrics`, e);
         if (!cancelled && e instanceof AxiosError && e.response) {
-          setError(e.response.data);
+          // setError(e.response.data);
         }
       }
     };
@@ -425,17 +424,6 @@ function RubricDesignerView() {
   );
 }
 
-interface DuplicateRubricProps {
-  rubricID: string;
-  generatedFrom: string;
-}
-
-interface DeprecateRubricProps {
-  userID: string;
-  rubricID: string;
-  replacementID: string;
-}
-
 interface DesignRubricWidgetProps {
   onCreateClick: () => void;
 }
@@ -603,7 +591,7 @@ function RubricList({
             rows
           ) : (
             <tr>
-              <td>You don't have any rubrics yet</td>
+              <td>{"You don't have any rubrics yet"}</td>
             </tr>
           )}
         </tbody>
