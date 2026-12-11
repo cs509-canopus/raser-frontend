@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuthenticator } from "@aws-amplify/ui-react";
 import {
@@ -11,31 +10,16 @@ import {
   Text,
   UnstyledButton,
 } from "@mantine/core";
-import { getCurrentUserRole, ROLES, type SignUpRole } from "@/lib/auth/role";
+import { useAccount } from "@/app/AccountProvider";
+import { ROLES } from "@/lib/auth/role";
 
 /**
  * Bar across the top of every signed-in page (#31): the RASER logo (links
- * back to the dashboard), the user's role, their email, and log out.
+ * back to the dashboard), the user's role, their name and email, and log out.
  */
 export default function HeaderBar() {
-  const { user, signOut } = useAuthenticator((ctx) => [ctx.user]);
-  const email = user?.signInDetails?.loginId ?? user?.username;
-  const [role, setRole] = useState<SignUpRole | null>(null);
-
-  // re-read whenever a different user signs in
-  useEffect(() => {
-    let cancelled = false;
-    getCurrentUserRole()
-      .then((r) => {
-        if (!cancelled) setRole(r);
-      })
-      .catch(() => {
-        if (!cancelled) setRole(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [user?.userId]);
+  const { signOut } = useAuthenticator(() => []);
+  const { role, name, email } = useAccount();
 
   return (
     <Box
@@ -54,18 +38,23 @@ export default function HeaderBar() {
               </Text>
             </Group>
           </UnstyledButton>
-          {role && (
-            <>
-              <Divider orientation="vertical" />
-              <Text size="sm" c="dimmed">
-                {ROLES[role]}
-              </Text>
-            </>
-          )}
+          <Divider orientation="vertical" />
+          <Text size="sm" c="dimmed">
+            {ROLES[role]}
+          </Text>
         </Group>
 
         <Group gap="md" wrap="nowrap">
-          <Text size="sm">{email}</Text>
+          {name && (
+            <Text size="sm" fw={500}>
+              {name}
+            </Text>
+          )}
+          {email && (
+            <Text size="sm" c={name ? "dimmed" : undefined}>
+              {email}
+            </Text>
+          )}
           <Button size="xs" variant="default" radius="md" onClick={signOut}>
             Log out
           </Button>

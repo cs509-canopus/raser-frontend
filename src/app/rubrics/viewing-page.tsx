@@ -1,6 +1,8 @@
 import { RubricStatusBubble } from "@/components/RubricStatusBubble";
 import { FullRubric, Rubric, RubricQuestion } from "@/types";
 import { ConfirmationModal } from "@/components/ConfirmationModal";
+import { Stat, StatsRow } from "@/components/StatsRow";
+import { RubricSection, sectionTitles } from "@/components/RubricSection";
 import {
   deprecateRubric,
   duplicateRubric,
@@ -21,17 +23,9 @@ import {
   Button,
   Card,
   Paper,
-  Badge,
   Select,
 } from "@mantine/core";
-
-const sectionTitles = [
-  "Section 1 - Introduction",
-  "Section 2 - Materials & Sourcing",
-  "Section 3 - Methodology & Reproducibility",
-  "Section 4 - Replication, Risk of Bias & Statistics",
-  "Section 5 - Reporting & Transparency",
-];
+import { CiLock } from "react-icons/ci";
 
 interface RubricViewingPageProps {
   rubric: FullRubric;
@@ -69,8 +63,8 @@ export function RubricViewingPage({
           <Anchor href="/rubrics" c="gray" key={0}>
             Rubrics
           </Anchor>
-          <Anchor href={`/rubrics/?id={id}`} c="dark" key={0}>
-          {rubric.title}
+          <Anchor href={`/rubrics/?id=${rubric.rubricID}`} c="dark" key={0}>
+            {rubric.title}
           </Anchor>
         </Breadcrumbs>
         <TitleRow
@@ -82,12 +76,11 @@ export function RubricViewingPage({
         <StatsRow stats={stats} />
         <ReadOnlyNotice />
         {sectionTitles.map((title, idx) => (
-          <Paper key={idx} shadow="sm" withBorder p="lg">
-            <Section
-              title={title}
-              questions={rubric.questions.filter((q) => q.section === idx + 1)}
-            />
-          </Paper>
+          <QuestionSection
+            key={idx}
+            title={title}
+            questions={rubric.questions.filter((q) => q.section === idx + 1)}
+          />
         ))}
       </Stack>
     </Container>
@@ -274,53 +267,33 @@ function TitleRow({ rubric, onDeprecated }: TitleRowProps) {
   );
 }
 
-interface Stat {
-  label: string;
-  value: string | number;
-}
-
-function StatsRow({ stats }: { stats: Stat[] }) {
-  const statCards = stats.map((stat, idx) => (
-    <Card key={idx} withBorder shadow="xs" h="100%">
-      <Text size="xs" c="dimmed" fw={700} tt="uppercase">
-        {stat.label}
-      </Text>
-      <Text size="lg">{stat.value}</Text>
-    </Card>
-  ));
-
-  return (
-    <Group grow align="stretch" gap="md">
-      {statCards}
-    </Group>
-  );
-}
-
 function ReadOnlyNotice() {
   return (
     <Paper bg="gray.1" p="sm">
-      Published rubrics are read-only. Duplicate this rubric to start a new,
-      editable draft from it.
+      <Group gap="xs">
+        <CiLock />
+        <Text>
+          Published rubrics are read-only. Duplicate this rubric to start a new,
+          editable draft from it.
+        </Text>
+      </Group>
     </Paper>
   );
 }
 
-interface SectionProps {
+interface QuestionSectionProps {
   title: string;
   questions: RubricQuestion[];
 }
 
-function Section({ title, questions }: SectionProps) {
+function QuestionSection({ title, questions }: QuestionSectionProps) {
   const sortedQuestions = [...questions].sort((a, b) => a.index - b.index);
 
   return (
-    <Stack>
-      <Group>
-        <Title order={4}>{title}</Title>
-        <Badge color="gray" variant="light">
-          {questions.length} {questions.length === 1 ? "question" : "questions"}
-        </Badge>
-      </Group>
+    <RubricSection
+      title={title}
+      badge={`${questions.length} ${questions.length === 1 ? "question" : "questions"}`}
+    >
       {sortedQuestions.length === 0 ? (
         <Text c="dimmed">No questions</Text>
       ) : (
@@ -328,7 +301,7 @@ function Section({ title, questions }: SectionProps) {
           <Question key={idx} number={idx + 1} question={question} />
         ))
       )}
-    </Stack>
+    </RubricSection>
   );
 }
 

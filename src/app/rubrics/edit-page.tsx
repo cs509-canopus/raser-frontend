@@ -34,7 +34,6 @@ export function RubricEditPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-
   // CREATE A NEW RUBRIC
   useEffect(() => {
     if (!isNew || rubricID || creationStarted.current) {
@@ -58,26 +57,20 @@ export function RubricEditPage() {
         const newRubricID = response.data.rubricID;
 
         if (!newRubricID) {
-          throw new Error(
-            "The server did not return a rubricID."
-          );
+          throw new Error("The server did not return a rubricID.");
         }
 
         console.log("Created rubric:", newRubricID);
 
         // Switch from creation mode to editing mode
         router.replace(`/rubrics/edit?id=${newRubricID}`);
-
       } catch (err) {
         console.error("Error creating rubric:", err);
 
         if (err instanceof AxiosError) {
           console.error("Backend response:", err.response?.data);
 
-          setError(
-            err.response?.data?.error ??
-            "Unable to create rubric."
-          );
+          setError(err.response?.data?.error ?? "Unable to create rubric.");
         } else {
           setError("Unable to create rubric.");
         }
@@ -88,7 +81,6 @@ export function RubricEditPage() {
 
     createNewRubric();
   }, [isNew, rubricID, router]);
-
 
   // FETCH AN EXISTING RUBRIC
   useEffect(() => {
@@ -102,47 +94,44 @@ export function RubricEditPage() {
       setLoading(true);
 
       try {
-        const response = await backend.get<Rubric & {
-          questions: Array<{
-            section: number;
-            index: number;
-            question: string | null;
-            scoreExplanations: string[] | string | null;
-          }>;
-        }>(`/rubrics/${rubricID}`);
+        const response = await backend.get<
+          Rubric & {
+            questions: Array<{
+              section: number;
+              index: number;
+              question: string | null;
+              scoreExplanations: string[] | string | null;
+            }>;
+          }
+        >(`/rubrics/${rubricID}`);
 
         if (cancelled) return;
 
         const data = response.data;
 
-        const loadedQuestions: RubricQuestion[] =
-          data.questions.map((q) => ({
-            section: q.section,
-            index: q.index,
-            question: q.question ?? "",
-            scoreExplanations:
-              typeof q.scoreExplanations === "string"
-                ? JSON.parse(q.scoreExplanations)
-                : q.scoreExplanations ?? [],
-          }));
+        const loadedQuestions: RubricQuestion[] = data.questions.map((q) => ({
+          section: q.section,
+          index: q.index,
+          question: q.question ?? "",
+          scoreExplanations:
+            typeof q.scoreExplanations === "string"
+              ? JSON.parse(q.scoreExplanations)
+              : (q.scoreExplanations ?? []),
+        }));
 
         setRubric(data);
         setQuestions(loadedQuestions);
         setError(null);
-
       } catch (err) {
         console.error("Error fetching rubric:", err);
 
         if (!cancelled) {
           if (err instanceof AxiosError && err.response) {
-            setError(
-              err.response.data?.error ?? "Unable to load rubric."
-            );
+            setError(err.response.data?.error ?? "Unable to load rubric.");
           } else {
             setError("Unable to load rubric.");
           }
         }
-
       } finally {
         if (!cancelled) {
           setLoading(false);
@@ -169,15 +158,20 @@ export function RubricEditPage() {
       await backend.patch(`/rubrics/${rubricID}`, updatedFields);
 
       setRubric((previous) =>
-        previous ? { 
-          ...previous, 
-          ...updatedFields,
-          title: updatedFields.name ?? previous.title,
-          highQualityThreshold: updatedFields.highQualityThreshold ?? previous.highQualityThreshold,
-          lowQualityThreshold: updatedFields.lowQualityThreshold ?? previous.lowQualityThreshold,
-        } : previous
+        previous
+          ? {
+              ...previous,
+              ...updatedFields,
+              title: updatedFields.name ?? previous.title,
+              highQualityThreshold:
+                updatedFields.highQualityThreshold ??
+                previous.highQualityThreshold,
+              lowQualityThreshold:
+                updatedFields.lowQualityThreshold ??
+                previous.lowQualityThreshold,
+            }
+          : previous,
       );
-
     } catch (err) {
       console.error("Error editing rubric:", err);
     }
@@ -186,8 +180,9 @@ export function RubricEditPage() {
   // ADD QUESTION
   async function addQuestion(
     section: number,
+    index: number,
     question: string,
-    scoreExplanations: string[]
+    scoreExplanations: string[],
   ) {
     if (!rubricID) return;
 
@@ -196,9 +191,10 @@ export function RubricEditPage() {
         `/rubrics/${rubricID}/questions`,
         {
           section,
+          index,
           question,
           scoreExplanations,
-        }
+        },
       );
 
       // Store the question with its backend-assigned index.
@@ -223,24 +219,21 @@ export function RubricEditPage() {
         {
           question: question.question,
           scoreExplanations: question.scoreExplanations,
-        }
+        },
       );
 
       setQuestions((previous) =>
         previous.map((q) =>
-          q.section === question.section &&
-          q.index === question.index
+          q.section === question.section && q.index === question.index
             ? question
-            : q
-        )
+            : q,
+        ),
       );
-
     } catch (err) {
       console.error("Error saving question:", err);
       throw err;
     }
   }
-
 
   // DELETE QUESTION
   async function deleteQuestion(section: number, index: number) {
@@ -248,7 +241,7 @@ export function RubricEditPage() {
 
     try {
       await backend.delete(
-        `/rubrics/${rubricID}/questions/${section}/${index}`
+        `/rubrics/${rubricID}/questions/${section}/${index}`,
       );
 
       // Reload questions so the frontend reflects
@@ -281,7 +274,6 @@ export function RubricEditPage() {
     }
 }
 
-
   // DELETE RUBRIC
   async function deleteRubric() {
     if (!rubricID) return;
@@ -293,12 +285,10 @@ export function RubricEditPage() {
     try {
       await backend.delete(`/rubrics/${rubricID}`);
       router.push("/rubrics");
-
     } catch (err) {
       console.error("Error deleting rubric:", err);
     }
   }
-
 
   // PUBLISH RUBRIC
   async function publishRubric() {
@@ -307,12 +297,10 @@ export function RubricEditPage() {
     try {
       await backend.post(`/rubrics/${rubricID}/publish`);
       router.push(`/rubrics/view?id=${rubricID}`);
-
     } catch (err) {
       console.error("Error publishing rubric:", err);
     }
   }
-
 
   // LOADING AND ERROR STATES
   if (loading) return <RubricLoading />;
@@ -321,9 +309,7 @@ export function RubricEditPage() {
     return (
       <Container>
         <Text c="red">{error}</Text>
-        <Button onClick={() => router.push("/rubrics")}>
-          Back to Rubrics
-        </Button>
+        <Button onClick={() => router.push("/rubrics")}>Back to Rubrics</Button>
       </Container>
     );
   }
@@ -336,17 +322,14 @@ export function RubricEditPage() {
     return <RubricNotFound rubricID={rubricID} />;
   }
 
-
   // GROUP QUESTIONS BY SECTION
 
   const sections = [1, 2, 3, 4, 5];
-
 
   // PAGE UI
   return (
     <Container fluid>
       <Stack gap="lg">
-
         <Group justify="space-between" align="center">
           <Stack gap={4}>
             <Title order={2}>{rubric.title}</Title>
@@ -356,11 +339,7 @@ export function RubricEditPage() {
           </Stack>
 
           <Group>
-            <Button
-              color="red"
-              variant="outline"
-              onClick={deleteRubric}
-            >
+            <Button color="red" variant="outline" onClick={deleteRubric}>
               Delete Rubric
             </Button>
 
@@ -435,7 +414,6 @@ export function RubricEditPage() {
         {/* Sections and Questions */}
 
         <Group align="flex-start" wrap="nowrap" gap="lg">
-
           <Paper
             withBorder
             p="md"
@@ -470,14 +448,11 @@ export function RubricEditPage() {
           </Paper>
 
           <Stack style={{ flex: 1 }} gap="lg">
-
             {sections.map((section) => (
               <SectionCard
                 key={section}
                 section={section}
-                questions={questions.filter(
-                  (q) => q.section === section
-                )}
+                questions={questions.filter((q) => q.section === section)}
                 onAddQuestion={addQuestion}
                 onSaveQuestion={saveQuestion}
                 onDeleteQuestion={deleteQuestion}
@@ -494,7 +469,6 @@ export function RubricEditPage() {
             >
               Questions are managed within each section
             </Button>
-
           </Stack>
         </Group>
       </Stack>
@@ -502,15 +476,15 @@ export function RubricEditPage() {
   );
 }
 
-
 // Section Card
 interface SectionCardProps {
   section: number;
   questions: RubricQuestion[];
   onAddQuestion: (
     section: number,
+    index: number,
     question: string,
-    explanations: string[]
+    explanations: string[],
   ) => Promise<void>;
   onSaveQuestion: (question: RubricQuestion) => Promise<void>;
   onDeleteQuestion: (section: number, index: number) => Promise<void>;
@@ -525,9 +499,8 @@ function SectionCard({
 }: SectionCardProps) {
   const [addingQuestion, setAddingQuestion] = useState(false);
 
-  const sortedQuestions = [...questions].sort(
-    (a, b) => a.index - b.index
-  );
+  const sortedQuestions = [...questions].sort((a, b) => a.index - b.index);
+  const nextIndex = sortedQuestions.length;
 
   return (
     <Paper
@@ -553,6 +526,7 @@ function SectionCard({
         {sortedQuestions.length === 0 && !addingQuestion && (
           <AddQuestionCard
             section={section}
+            index={nextIndex}
             onAdd={onAddQuestion}
             onCancel={() => {}}
             showCancel={false}
@@ -563,6 +537,7 @@ function SectionCard({
         {addingQuestion && (
           <AddQuestionCard
             section={section}
+            index={nextIndex}
             onAdd={onAddQuestion}
             onCancel={() => setAddingQuestion(false)}
           />
@@ -665,23 +640,24 @@ function QuestionCard({
               const explanations = [
                 ...(editedQuestion.scoreExplanations ?? []),
               ];
-
               explanations[index] = event.currentTarget.value;
+
+              // Put explanations into string of form "5 = ...; 4 = ...; 3 = ...; 2 = ...; 1 = ..."
+              const explanationString = explanations
+                .map((question, idx) => `${idx + 1} = ${question}`)
+                .reverse()
+                .join("; ");
 
               setEditedQuestion({
                 ...editedQuestion,
-                scoreExplanations: explanations,
+                scoreExplanations: explanationString,
               });
             }}
           />
         ))}
 
         <Group justify="flex-end">
-          <Button
-            color="dark"
-            onClick={handleSave}
-            loading={saving}
-          >
+          <Button color="dark" onClick={handleSave} loading={saving}>
             Save Question
           </Button>
         </Group>
@@ -690,98 +666,91 @@ function QuestionCard({
   );
 }
 
+// Adding a Question Card
+function AddQuestionCard({
+  index,
+  section,
+  onAdd,
+  onCancel,
+  showCancel = true,
+}: {
+  index: number;
+  section: number;
+  onAdd: (
+    section: number,
+    index: number,
+    question: string,
+    explanations: string[],
+  ) => Promise<void>;
+  onCancel: () => void;
+  showCancel?: boolean;
+}) {
+  const [question, setQuestion] = useState("");
+  const [explanations, setExplanations] = useState(["", "", "", "", ""]);
+  const [loading, setLoading] = useState(false);
 
-  // Adding a Question Card
-  function AddQuestionCard({
-    section,
-    onAdd,
-    onCancel,
-    showCancel = true,
-  }: {
-    section: number;
-    onAdd: (
-      section: number,
-      question: string,
-      explanations: string[]
-    ) => Promise<void>;
-    onCancel: () => void;
-    showCancel?: boolean;
-  }) {
-    const [question, setQuestion] = useState("");
-    const [explanations, setExplanations] = useState(
-      ["", "", "", "", ""]
-    );
-    const [loading, setLoading] = useState(false);
+  async function handleSubmit() {
+    if (!question.trim()) return;
 
-    async function handleSubmit() {
-      if (!question.trim()) return;
+    setLoading(true);
 
-      setLoading(true);
-
-      try {
-        await onAdd(section, question, explanations);
-        onCancel();
-      } catch (error) {
-        console.error("Error adding question:", error);
-      } finally {
-        setLoading(false);
-      }
+    try {
+      await onAdd(section, index, question, explanations);
+      onCancel();
+    } catch (error) {
+      console.error("Error adding question:", error);
+    } finally {
+      setLoading(false);
     }
-
-    return (
-      <Paper withBorder p="md" radius="md" bg="gray.0">
-        <Stack>
-          <Title order={5}>Add Question</Title>
-
-          <Textarea
-            label="Question"
-            placeholder="Enter the question..."
-            value={question}
-            onChange={(event) =>
-              setQuestion(event.currentTarget.value)
-            }
-          />
-
-          <Title order={6}>Rating Explanations</Title>
-
-          {explanations.map((explanation, index) => (
-            <Textarea
-              key={index}
-              label={`Score ${index + 1}`}
-              value={explanation}
-              onChange={(event) => {
-                const updated = [...explanations];
-                updated[index] = event.currentTarget.value;
-                setExplanations(updated);
-              }}
-            />
-          ))}
-
-          <Group justify="flex-end">
-            {showCancel && (
-              <Button
-                variant="subtle"
-                color="gray"
-                onClick={onCancel}
-              >
-                Cancel
-              </Button>
-            )}
-
-            <Button
-              color="dark"
-              onClick={handleSubmit}
-              loading={loading}
-              disabled={!question.trim()}
-            >
-              Add Question
-            </Button>
-          </Group>
-        </Stack>
-      </Paper>
-    );
   }
 
+  return (
+    <Paper withBorder p="md" radius="md" bg="gray.0">
+      <Stack>
+        <Title order={5}>Add Question</Title>
+
+        <Textarea
+          label="Question"
+          placeholder="Enter the question..."
+          value={question}
+          onChange={(event) => setQuestion(event.currentTarget.value)}
+        />
+
+        <Title order={6}>Rating Explanations</Title>
+
+        {explanations.map((explanation, index) => (
+          <Textarea
+            key={index}
+            label={`Score ${index + 1}`}
+            value={explanation}
+            onChange={(event) => {
+              const updated = [...explanations];
+              updated[index] = event.currentTarget.value;
+              setExplanations(updated);
+            }}
+          />
+        ))}
+
+        <Group justify="flex-end">
+          {showCancel && (
+            <Button variant="subtle" color="gray" onClick={onCancel}>
+              Cancel
+            </Button>
+          )}
+
+          <Button
+            color="dark"
+            onClick={handleSubmit}
+            loading={loading}
+            disabled={!question.trim()}
+          >
+            Add Question
+          </Button>
+        </Group>
+      </Stack>
+    </Paper>
+  );
+}
 
 // Loading / Error Components
 function RubricLoading() {
@@ -793,18 +762,11 @@ function RubricLoading() {
   );
 }
 
-function RubricNotFound({
-  rubricID,
-}: {
-  rubricID: string;
-}) {
+function RubricNotFound({ rubricID }: { rubricID: string }) {
   return (
     <Stack align="center">
       <Title order={2}>Rubric Not Found</Title>
-      <Text c="dimmed">
-        Rubric with ID {rubricID} could not be found.
-      </Text>
+      <Text c="dimmed">Rubric with ID {rubricID} could not be found.</Text>
     </Stack>
   );
 }
-

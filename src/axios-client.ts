@@ -1,5 +1,6 @@
 import axios from "axios";
 import { fetchAuthSession, signOut } from "aws-amplify/auth";
+import { isLoginPath, isPublicPath } from "./lib/auth/public-paths";
 
 /**
  * Axios instance for interacting with the back-end API.
@@ -26,7 +27,9 @@ backend.interceptors.request.use(async (config) => {
   return config;
 });
 
-// A 401 means the session is gone or invalid: go log in again.
+// A 401 means the session is gone or invalid: go log in again. Not on public
+// pages, where a logged-out reviewer gets a 401 from any Cognito route and
+// that's expected, not a dead session.
 backend.interceptors.response.use(
   (response) => response,
   async (error) => {
@@ -34,7 +37,8 @@ backend.interceptors.response.use(
       typeof window !== "undefined" &&
       axios.isAxiosError(error) &&
       error.response?.status === 401 &&
-      !window.location.pathname.startsWith("/login")
+      !isLoginPath(window.location.pathname) &&
+      !isPublicPath(window.location.pathname)
     ) {
       // Sign out first. If the API rejects a token Amplify still thinks is valid
       // (e.g. pool and API from different stages), /login would see a signed-in

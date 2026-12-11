@@ -46,3 +46,9 @@ next-env.d.ts
 
 # developer
 .idea
+.env
+.env.local
+ltex.dictionary.en-US.txt
+ltex.disabledRules.en-US.txt
+ltex.hiddenFalsePositives.en-US.txt
+

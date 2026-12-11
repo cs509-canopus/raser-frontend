@@ -6,6 +6,8 @@ import { Amplify } from "aws-amplify";
 import { Authenticator, useAuthenticator } from "@aws-amplify/ui-react";
 import { Center, Loader } from "@mantine/core";
 import HeaderBar from "@/components/HeaderBar";
+import AccountProvider from "./AccountProvider";
+import { isLoginPath, isPublicPath } from "@/lib/auth/public-paths";
 
 // Without these nobody can log in, and every page just redirects to /login.
 if (
@@ -32,13 +34,10 @@ Amplify.configure({
   },
 });
 
-function isLoginPath(pathname: string | null) {
-  return pathname?.startsWith("/login") ?? false;
-}
-
 /**
  * Wraps the whole app. Shares one Amplify auth state with every page, sends
- * logged-out users to /login, and shows the header bar when logged in.
+ * logged-out users to /login (except on public pages), and when logged in
+ * loads the user's account and shows the header bar.
  */
 export default function AuthProvider({ children }: { children: ReactNode }) {
   return (
@@ -53,14 +52,21 @@ function AuthGuard({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { authStatus } = useAuthenticator((ctx) => [ctx.authStatus]);
   const onLoginPage = isLoginPath(pathname);
+  const onPublicPage = isPublicPath(pathname);
 
   useEffect(() => {
-    if (authStatus === "unauthenticated" && !onLoginPage) {
+    if (authStatus === "unauthenticated" && !onLoginPage && !onPublicPage) {
       router.replace("/login/");
     }
-  }, [authStatus, onLoginPage, router]);
+  }, [authStatus, onLoginPage, onPublicPage, router]);
 
   if (onLoginPage) return <>{children}</>;
+
+  // Public pages work logged out, but wait until Amplify knows either way so
+  // the page can branch on authStatus without flashing the wrong view.
+  if (onPublicPage && authStatus === "unauthenticated") {
+    return <>{children}</>;
+  }
 
   // Don't render pages (and fire API calls) until we know there's a user.
   if (authStatus !== "authenticated") {
@@ -72,9 +78,9 @@ function AuthGuard({ children }: { children: ReactNode }) {
   }
 
   return (
-    <>
+    <AccountProvider>
       <HeaderBar />
       {children}
-    </>
+    </AccountProvider>
   );
 }
