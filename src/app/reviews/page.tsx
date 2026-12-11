@@ -54,7 +54,7 @@ function ReviewGate({ reviewID }: { reviewID: string }) {
     <div>
       <h1>Review editing page</h1>
     </div>
-  ); 
+  );
 
   // return <ReviewView reviewID={reviewID} />;
 }
