@@ -158,19 +158,13 @@ export function RubricEditPage() {
       await backend.patch(`/rubrics/${rubricID}`, updatedFields);
 
       setRubric((previous) =>
-        previous
-          ? {
-              ...previous,
-              ...updatedFields,
-              title: updatedFields.name ?? previous.title,
-              highQualityThreshold:
-                updatedFields.highQualityThreshold ??
-                previous.highQualityThreshold,
-              lowQualityThreshold:
-                updatedFields.lowQualityThreshold ??
-                previous.lowQualityThreshold,
-            }
-          : previous,
+        previous ? { 
+          ...previous, 
+          ...updatedFields,
+          title: updatedFields.name ?? previous.title,
+          highQualityThreshold: updatedFields.highQualityThreshold ?? previous.highQualityThreshold,
+          lowQualityThreshold: updatedFields.lowQualityThreshold ?? previous.lowQualityThreshold,
+        } : previous
       );
     } catch (err) {
       console.error("Error editing rubric:", err);
@@ -197,7 +191,12 @@ export function RubricEditPage() {
         },
       );
 
-      setQuestions((previous) => [...previous, response.data]);
+      // Store the question with its backend-assigned index.
+      setQuestions((previous) => [
+        ...previous,
+        response.data,
+      ]);
+
     } catch (err) {
       console.error("Error adding question:", err);
       throw err;
@@ -239,21 +238,35 @@ export function RubricEditPage() {
         `/rubrics/${rubricID}/questions/${section}/${index}`,
       );
 
-      // Update local state after successful deletion
-      setQuestions((previous) =>
-        previous
-          .filter((q) => !(q.section === section && q.index === index))
-          .map((q) =>
-            q.section === section && q.index > index
-              ? { ...q, index: q.index - 1 }
-              : q,
-          ),
-      );
+      // Reload questions so the frontend reflects
+      // the actual indexes stored in the database.
+      const response = await backend.get<Rubric & {
+        questions: Array<{
+          section: number;
+          index: number;
+          question: string | null;
+          scoreExplanations: string[] | string | null;
+        }>;
+      }>(`/rubrics/${rubricID}`);
+
+      const updatedQuestions: RubricQuestion[] =
+        response.data.questions.map((q) => ({
+          section: q.section,
+          index: q.index,
+          question: q.question ?? "",
+          scoreExplanations:
+            typeof q.scoreExplanations === "string"
+              ? JSON.parse(q.scoreExplanations)
+              : q.scoreExplanations ?? [],
+        }));
+
+      setQuestions(updatedQuestions);
+
     } catch (err) {
       console.error("Error deleting question:", err);
       throw err;
     }
-  }
+}
 
   // DELETE RUBRIC
   async function deleteRubric() {
@@ -347,7 +360,9 @@ export function RubricEditPage() {
                   title: event.currentTarget.value,
                 })
               }
-              onBlur={() => editRubric({ name: rubric.title })}
+              onBlur={() =>
+                editRubric({ name: rubric.title })
+              }
             />
 
             <Group grow>
@@ -492,7 +507,6 @@ function SectionCard({
       <Stack gap="md">
         <Title order={3}>Section {section}</Title>
 
-        {/* Display existing questions */}
         {sortedQuestions.map((question) => (
           <QuestionCard
             key={question.index}
@@ -502,8 +516,8 @@ function SectionCard({
           />
         ))}
 
-        {/* Automatically display an empty question if none exist */}
-        {sortedQuestions.length === 0 && (
+        {/* Show an add-question form if section is empty */}
+        {sortedQuestions.length === 0 && !addingQuestion && (
           <AddQuestionCard
             section={section}
             index={nextIndex}
@@ -513,15 +527,17 @@ function SectionCard({
           />
         )}
 
-        {/* Allow adding additional questions */}
-        {addingQuestion ? (
+        {/* Add additional questions */}
+        {addingQuestion && (
           <AddQuestionCard
             section={section}
             index={nextIndex}
             onAdd={onAddQuestion}
             onCancel={() => setAddingQuestion(false)}
           />
-        ) : (
+        )}
+
+        {!addingQuestion && sortedQuestions.length > 0 && (
           <Button
             variant="light"
             color="dark"
@@ -551,23 +567,37 @@ function QuestionCard({
 
   async function handleSave() {
     setSaving(true);
-    await onSave(editedQuestion);
-    setSaving(false);
+
+    try {
+      await onSave(editedQuestion);
+    } catch (err) {
+      console.error("Error saving question:", err);
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function handleDelete() {
     if (!window.confirm("Delete this question?")) return;
 
     setDeleting(true);
-    await onDelete(question.section, question.index);
-    setDeleting(false);
+
+    try {
+      await onDelete(question.section, question.index);
+    } catch (err) {
+      console.error("Error deleting question:", err);
+    } finally {
+      setDeleting(false);
+    }
   }
 
   return (
     <Paper withBorder p="md" radius="md">
       <Stack gap="sm">
         <Group justify="space-between">
-          <Title order={5}>Question {question.index + 1}</Title>
+          <Title order={5}>
+            Question {question.index}
+          </Title>
 
           <Button
             color="red"
