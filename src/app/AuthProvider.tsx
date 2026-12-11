@@ -6,6 +6,7 @@ import { Amplify } from "aws-amplify";
 import { Authenticator, useAuthenticator } from "@aws-amplify/ui-react";
 import { Center, Loader } from "@mantine/core";
 import HeaderBar from "@/components/HeaderBar";
+import AccountProvider from "./AccountProvider";
 import { isLoginPath, isPublicPath } from "@/lib/auth/public-paths";
 
 // Without these nobody can log in, and every page just redirects to /login.
@@ -35,8 +36,8 @@ Amplify.configure({
 
 /**
  * Wraps the whole app. Shares one Amplify auth state with every page, sends
- * logged-out users to /login (except on public pages), and shows the header
- * bar when logged in.
+ * logged-out users to /login (except on public pages), and when logged in
+ * loads the user's account and shows the header bar.
  */
 export default function AuthProvider({ children }: { children: ReactNode }) {
   return (
@@ -77,9 +78,9 @@ function AuthGuard({ children }: { children: ReactNode }) {
   }
 
   return (
-    <>
+    <AccountProvider>
       <HeaderBar />
       {children}
-    </>
+    </AccountProvider>
   );
 }

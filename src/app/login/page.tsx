@@ -6,24 +6,26 @@ import {
   Authenticator,
   Radio,
   RadioGroupField,
+  TextField,
   useAuthenticator,
 } from "@aws-amplify/ui-react";
 import { Center, Loader } from "@mantine/core";
 import "@aws-amplify/ui-react/styles.css";
 import type { signUp } from "aws-amplify/auth";
 import {
+  NAME_FIELD,
   ROLE_FIELD,
   ROLES,
-  isSignUpRole,
-  signUpWithRole,
+  isAccountRole,
+  signUpWithDetails,
 } from "@/lib/auth/role";
 
 const services = {
   // Amplify types handleSignUp with signUp's server-side overload too; we only
   // run in the browser, so the single-argument version is all that's called.
-  handleSignUp: signUpWithRole as typeof signUp,
+  handleSignUp: signUpWithDetails as typeof signUp,
   async validateCustomSignUp(formData: Record<string, string>) {
-    if (!isSignUpRole(formData[ROLE_FIELD])) {
+    if (!isAccountRole(formData[ROLE_FIELD])) {
       return { [ROLE_FIELD]: "Choose journal editor or rubric designer" };
     }
   },
@@ -35,6 +37,12 @@ const components = {
       return (
         <>
           <Authenticator.SignUp.FormFields />
+          <TextField
+            label="Name (optional)"
+            name={NAME_FIELD}
+            placeholder="Enter your name"
+            autoComplete="name"
+          />
           <RoleField />
         </>
       );
