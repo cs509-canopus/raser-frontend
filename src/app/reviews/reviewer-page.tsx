@@ -15,11 +15,12 @@ import {
   Alert,
 } from "@mantine/core";
 
-import { FullRubric, FullReview, IncompleteReviewData } from "@/types";
+import { FullRubric, FullReview } from "@/types";
 import {
   accessReview,
   saveReviewAnswers,
   completeReview,
+  InProgressReview,
 } from "@/lib/reviews-api";
 
 import { LoadingPage } from "@/components/LoadingPage";
@@ -35,7 +36,7 @@ interface ReviewingPageProps {
 
 // Fetch all review information using only reviewID.
 export function ReviewingPage({ reviewID, pin }: ReviewingPageProps) {
-  const [review, setReview] = useState<IncompleteReviewData | null>(null);
+  const [review, setReview] = useState<InProgressReview | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -54,7 +55,7 @@ export function ReviewingPage({ reviewID, pin }: ReviewingPageProps) {
           return;
         }
 
-        setReview(result as IncompleteReviewData);
+        setReview(result as InProgressReview);
       } catch (err) {
         console.error("Error retrieving review:", err);
 
@@ -101,6 +102,7 @@ export function ReviewingPage({ reviewID, pin }: ReviewingPageProps) {
       rubric={review.rubric}
       paperTitle={review.paperTitle}
       initialAnswers={review.answers}
+      pin={pin}
     />
   );
 }
@@ -111,6 +113,7 @@ interface ReviewingFormProps {
   rubric: ReviewingRubric;
   paperTitle: string;
   initialAnswers: ReviewAnswer[];
+  pin: string;
 }
 
 function ReviewingForm({
@@ -118,6 +121,7 @@ function ReviewingForm({
   rubric,
   paperTitle,
   initialAnswers,
+  pin,
 }: ReviewingFormProps) {
   const [answers, setAnswers] = useState<ReviewAnswer[]>(initialAnswers);
 
@@ -183,7 +187,7 @@ function ReviewingForm({
     setSuccess(null);
 
     try {
-      await saveReviewAnswers(reviewID, answers);
+      await saveReviewAnswers(reviewID, answers, pin);
 
       setSuccess("Your progress has been saved.");
     } catch (err) {
@@ -216,7 +220,7 @@ function ReviewingForm({
 
     try {
       // Save the latest answers before completing.
-      await saveReviewAnswers(reviewID, answers);
+      await saveReviewAnswers(reviewID, answers, pin);
 
       await completeReview(reviewID);
 

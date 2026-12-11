@@ -79,7 +79,19 @@ export interface InProgressReview {
   paperID: string;
   pin: string;
   completed: false;
+  paperTitle: string;
+  rubric: {
+    questions: {
+      section: number;
+      index: number;
+      question: string | null;
+      scoreExplanations: string[];
+    }[];
+    title: string;
+  };
   answers: {
+    questionSection: number;
+    questionIndex: number;
     score: number | null;
     reasoning: string | null;
   }[];
@@ -122,8 +134,10 @@ export async function getReviewerReview(reviewID: string, pin: string) {
 export async function saveReviewAnswers(
   reviewID: string,
   answers: FullReview["answers"],
+  pin: string,
 ) {
-  const response = await backend.post(`/reviews/${reviewID}/answers`, {
+  const response = await backend.patch(`/reviews/${reviewID}`, {
+    pin,
     answers,
   });
 

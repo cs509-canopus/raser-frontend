@@ -43,7 +43,7 @@ function ReviewGate({ reviewID }: { reviewID: string }) {
     return <ReviewView reviewID={reviewID} />;
   }
 
-  if (accessedReview === null) {
+  if (!unlocked) {
     return (
       <AccessReviewPage
         reviewID={reviewID}
