@@ -1,7 +1,41 @@
-import axios from "axios";
-import { backend } from "@/axios-client";
+import { request, type Result } from "./request";
 
-export interface AddedPaper {
+// Get paper
+
+interface GetPaperResponse {
+  journalID: string;
+  issueID: string;
+  paperID: string;
+  title: string;
+  isClosed: boolean;
+  isWithdrawn: boolean;
+  authors: string[];
+  publicationDate: string | null;
+  paperUrl: string | null;
+  reviews: {
+    reviewID: string;
+    reviewerName: string | null;
+    rubricID: string;
+    rubricTitle: string;
+    deadline: string | null; // YYYY-MM-DD
+    status: "not-started" | "in-progress" | "completed";
+  }[];
+}
+
+export function getPaper(paperId: string): Promise<Result<GetPaperResponse>> {
+  return request<GetPaperResponse>("GET", `/papers/${paperId}`);
+}
+
+// Add paper
+
+interface PaperInfo {
+  title: string;
+  authors: string[];
+  publicationDate?: string;
+  paperUrl?: string;
+}
+
+interface AddPaperResponse {
   journalID: string;
   issueID: string;
   paperID: string;
@@ -11,95 +45,35 @@ export interface AddedPaper {
   paperUrl: string | null;
 }
 
-// GET /papers/{paperID}, new fields from backend #49
-export interface PaperView {
-  journalID: string;
-  issueID: string;
-  paperID: string;
-  title?: string;
-  isClosed: boolean;
-  authors?: string[];
-  publicationDate?: string | null;
-  paperUrl?: string | null;
-  reviews: string[];
-}
-
-// GET /issues/{issueID}, papers are the raw `SELECT id` rows
-export interface IssueView {
-  journalID: string;
-  issueID: string;
-  volumeNumber: number;
-  issueNumber: number;
-  createdAt: string;
-  papers: { id: string }[];
-}
-
-export class PapersApiError extends Error {
-  constructor(
-    message: string,
-    public readonly status: number,
-  ) {
-    super(message);
-  }
-}
-
-interface RequestOptions {
-  method?: string;
-  body?: string;
-}
-
-// Goes through the shared axios instance so the Cognito token gets attached.
-async function request<T>(path: string, init?: RequestOptions): Promise<T> {
-  try {
-    const res = await backend.request<T>({
-      url: path,
-      method: init?.method ?? "GET",
-      data: init?.body,
-    });
-    return res.data;
-  } catch (e) {
-    if (axios.isAxiosError(e) && e.response) {
-      const body = e.response.data as { error?: string } | undefined;
-      throw new PapersApiError(
-        body?.error ?? e.response.statusText,
-        e.response.status,
-      );
-    }
-    throw e;
-  }
-}
-
-export interface AddPaperInput {
-  title: string;
-  authors?: string[];
-  publicationDate?: string | null;
-  paperUrl?: string | null;
-}
-
 export function addPaper(
   issueId: string,
-  input: AddPaperInput,
-): Promise<AddedPaper> {
-  return request<AddedPaper>(`/issues/${issueId}/papers`, {
-    method: "POST",
-    body: JSON.stringify(input),
+  paperInfo: PaperInfo,
+): Promise<Result<AddPaperResponse>> {
+  return request<AddPaperResponse>("POST", `/issues/${issueId}/papers`, {
+    body: paperInfo,
   });
 }
 
-export function getIssue(issueId: string): Promise<IssueView> {
-  return request<IssueView>(`/issues/${issueId}`);
+// Close paper
+
+interface ClosePaperResponse {
+  paperID: string;
 }
 
-export function deleteIssue(issueId: string): Promise<IssueView> {
-  return request<{ issueID: string }>(`/issues/${issueId}`, {
-    method: "DELETE",
-  });
+export function closePaper(
+  paperId: string,
+): Promise<Result<ClosePaperResponse>> {
+  return request<ClosePaperResponse>("POST", `/papers/${paperId}/close`);
 }
 
-export function getPaper(paperId: string): Promise<PaperView> {
-  return request<PaperView>(`/papers/${paperId}`);
+// Withdraw paper
+
+interface WithdrawPaperResponse {
+  paperID: string;
 }
 
-export function closePaper(paperId: string): Promise<{ paperID: string }> {
-  return request(`/papers/${paperId}/close`, { method: "POST" });
+export function withdrawPaper(
+  paperId: string,
+): Promise<Result<WithdrawPaperResponse>> {
+  return request<WithdrawPaperResponse>("POST", `/papers/${paperId}/withdraw`);
 }

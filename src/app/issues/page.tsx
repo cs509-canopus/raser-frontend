@@ -3,7 +3,6 @@
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
-  Badge,
   Button,
   Card,
   Group,
@@ -14,27 +13,26 @@ import {
   Text,
   TextInput,
   Title,
-  Tooltip,
 } from "@mantine/core";
 import { DateInput } from "@mantine/dates";
 import { useForm } from "@mantine/form";
 import { useDisclosure } from "@mantine/hooks";
 import Link from "next/link";
+import { Issue, Paper } from "@/types";
 import {
   addPaper,
   closePaper,
-  getIssue,
   getPaper,
-  type IssueView,
-  type PaperView,
-  PapersApiError,
-  deleteIssue,
+  withdrawPaper,
 } from "@/lib/papers-api";
+import { deleteIssue, getIssue } from "@/lib/issues-api";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { getJournal } from "@/lib/journals-api";
-import { AxiosError } from "axios";
+import { PaperStatusBubble } from "@/components/PaperStatusBubble";
 
-type IssuePaper = Pick<PaperView, "paperID" | "title" | "authors">;
+// title/authors/reviews are missing if the paper failed to load
+type IssuePaper = Pick<Paper, "paperID"> &
+  Partial<Pick<Paper, "title" | "authors" | "reviews">>;
 
 export default function IssuePage() {
   return (
@@ -46,10 +44,11 @@ export default function IssuePage() {
 
 function IssueDetail() {
   const issueId = useSearchParams().get("id") ?? "";
-  const [issue, setIssue] = useState<IssueView | null>(null);
+  const [issue, setIssue] = useState<Issue | null>(null);
   const [loading, setLoading] = useState(true);
   const [papers, setPapers] = useState<IssuePaper[]>([]);
   const [closedIds, setClosedIds] = useState<Set<string>>(new Set());
+  const [withdrawnIds, setWithdrawnIds] = useState<Set<string>>(new Set());
   const [modalOpened, { open: openModal, close: closeModal }] =
     useDisclosure(false);
   const [error, setError] = useState<string | null>(null);
@@ -58,40 +57,48 @@ function IssueDetail() {
 
   useEffect(() => {
     let cancelled = false;
-    getIssue(issueId)
-      .then(async (i) => {
-        if (cancelled) return;
-        setIssue(i);
-        // one GET per paper, no batch endpoint
-        const results = await Promise.allSettled(
-          i.papers.map((p) => getPaper(p.id)),
-        );
-        if (cancelled) return;
-        const fetched: IssuePaper[] = results.map((r, idx) =>
-          r.status === "fulfilled" ? r.value : { paperID: i.papers[idx].id },
-        );
-        // keep anything added while this was loading
-        setPapers((prev) => [
-          ...fetched,
-          ...prev.filter((p) => !fetched.some((f) => f.paperID === p.paperID)),
-        ]);
 
-        // Fetch the parent journal
-        getJournal(i.journalID).then(async (res) => {
-          if (cancelled) return;
-          if (res.error) return;
-          setJournalName(res.result.name);
-        });
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return;
-        setError(
-          err instanceof PapersApiError ? err.message : "Failed to load issue",
-        );
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
+    const fetchAllData = async () => {
+      // Get issue info
+      const { result, error } = await getIssue(issueId);
+      if (error) {
+        if (!cancelled) {
+          setError("data" in error ? error.data : error.cause);
+          setLoading(false);
+        }
+        return;
+      }
+      if (cancelled) return;
+      setIssue({ ...result, createdAt: new Date(result.createdAt) });
+
+      // Fetch the parent journal
+      getJournal(result.journalID).then(({ result: journal, error }) => {
+        if (cancelled || error) return;
+        setJournalName(journal.name);
       });
+
+      // one GET per paper, no batch endpoint
+      const fetched: IssuePaper[] = await Promise.all(
+        result.papers.map(async ({ id: paperID }) => {
+          const { result: paper, error: paperError } = await getPaper(paperID);
+          if (paperError) return { paperID };
+          if (paper.isWithdrawn)
+            setWithdrawnIds((prev) => new Set(prev).add(paper.paperID));
+          if (paper.isClosed)
+            setClosedIds((prev) => new Set(prev).add(paper.paperID));
+          return paper;
+        }),
+      );
+      if (cancelled) return;
+      // keep anything added while this was loading
+      setPapers((prev) => [
+        ...fetched,
+        ...prev.filter((p) => !fetched.some((f) => f.paperID === p.paperID)),
+      ]);
+      setLoading(false);
+    };
+
+    fetchAllData();
 
     if (issue) {
       if (error) return;
@@ -99,6 +106,7 @@ function IssueDetail() {
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [issueId]);
 
   const form = useForm({
@@ -115,54 +123,62 @@ function IssueDetail() {
   });
 
   async function handleDeleteIssue() {
-    try {
-      await deleteIssue(issueId);
-      setIssue(null);
-      window.location.reload();
-    } catch (err) {
-      setError(
-        err instanceof PapersApiError ? err.message : "Failed to delete issue",
-      );
+    const { error } = await deleteIssue(issueId);
+    if (error) {
+      setError("data" in error ? error.data : error.cause);
+      return;
     }
+
+    setIssue(null);
+    window.location.reload();
   }
 
   async function handleAddPaper(values: typeof form.values) {
     setError(null);
-    try {
-      const paper = await addPaper(issueId, {
-        title: values.title,
-        authors: values.authors
-          .split(",")
-          .map((a) => a.trim())
-          .filter(Boolean),
-        publicationDate: values.publicationDate || undefined,
-        paperUrl: values.paperUrl.trim() || undefined,
-      });
-      setPapers((prev) =>
-        prev.some((p) => p.paperID === paper.paperID) ? prev : [...prev, paper],
-      );
-      form.reset();
-      closeModal();
-    } catch (err) {
-      setError(
-        err instanceof PapersApiError ? err.message : "Failed to add paper",
-      );
+    const { result, error } = await addPaper(issueId, {
+      title: values.title,
+      authors: values.authors
+        .split(",")
+        .map((a) => a.trim())
+        .filter(Boolean),
+      publicationDate: values.publicationDate || undefined,
+      paperUrl: values.paperUrl.trim() || undefined,
+    });
+    if (error) {
+      setError("data" in error ? error.data : error.cause);
+      return;
     }
+
+    setPapers((prev) =>
+      prev.some((p) => p.paperID === result.paperID) ? prev : [...prev, result],
+    );
+    form.reset();
+    closeModal();
   }
 
   async function handleClose(paperId: string) {
     setClosingId(paperId);
     setError(null);
-    try {
-      await closePaper(paperId);
-      setClosedIds((prev) => new Set(prev).add(paperId));
-    } catch (err) {
-      setError(
-        err instanceof PapersApiError ? err.message : "Failed to close paper",
-      );
-    } finally {
-      setClosingId(null);
+    const { error } = await closePaper(paperId);
+    setClosingId(null);
+    if (error) {
+      setError("data" in error ? error.data : error.cause);
+      return;
     }
+
+    setClosedIds((prev) => new Set(prev).add(paperId));
+  }
+
+  async function handleWithdraw(paperId: string) {
+    setClosingId(paperId);
+    setError(null);
+    const { result, error } = await withdrawPaper(paperId);
+    if (error) {
+      setError("data" in error ? error.data : error.cause);
+      return;
+    }
+    setWithdrawnIds((prev) => new Set(prev).add(result.paperID));
+    setClosingId(null);
   }
 
   const breadcrumbParts = [
@@ -210,6 +226,15 @@ function IssueDetail() {
         <List spacing="sm" listStyleType="none">
           {papers.map((paper) => {
             const closed = closedIds.has(paper.paperID);
+            const withdrawn = withdrawnIds.has(paper.paperID);
+            const hasReviewers = paper.reviews && paper.reviews.length > 0;
+            const status = closed
+              ? "closed"
+              : withdrawn
+                ? "withdrawn"
+                : hasReviewers
+                  ? "under-review"
+                  : "active";
             return (
               <List.Item key={paper.paperID}>
                 <Card withBorder padding="sm" radius="md">
@@ -227,19 +252,30 @@ function IssueDetail() {
                       )}
                     </div>
                     <Group>
-                      <Badge color={closed ? "red" : "green"}>
-                        {closed ? "Closed" : "Active"}
-                      </Badge>
-                      <Button
-                        size="xs"
-                        color="red"
-                        variant="outline"
-                        disabled={closed}
-                        loading={closingId === paper.paperID}
-                        onClick={() => handleClose(paper.paperID)}
-                      >
-                        Close
-                      </Button>
+                      <PaperStatusBubble status={status} />
+                      {hasReviewers ? (
+                        <Button
+                          size="xs"
+                          color="red"
+                          variant="outline"
+                          disabled={closed}
+                          loading={closingId === paper.paperID}
+                          onClick={() => handleClose(paper.paperID)}
+                        >
+                          Close
+                        </Button>
+                      ) : (
+                        <Button
+                          size="xs"
+                          color="red"
+                          variant="outline"
+                          disabled={withdrawn}
+                          loading={closingId === paper.paperID}
+                          onClick={() => handleWithdraw(paper.paperID)}
+                        >
+                          Withdraw
+                        </Button>
+                      )}
                     </Group>
                   </Group>
                 </Card>
