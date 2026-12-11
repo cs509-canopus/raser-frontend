@@ -51,7 +51,12 @@ function RubricView({ rubricID }: { rubricID: string }) {
         rubricID: result.rubricID,
         designerID: result.designerID,
         title: result.title,
-        questions: result.questions,
+        questions: result.questions.map((q) => ({
+          ...q,
+          scoreExplanations: q.scoreExplanations
+            ? [q.scoreExplanations]
+            : [],
+        })),
         highQualityThreshold: result.highQualityThreshold,
         lowQualityThreshold: result.lowQualityThreshold,
         publicationDate:
