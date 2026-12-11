@@ -43,7 +43,7 @@ export interface RubricQuestion {
   section: number;
   index: number;
   question: string | null;
-  scoreExplanations: string | null;
+  scoreExplanations: string[];
 }
 
 /**
