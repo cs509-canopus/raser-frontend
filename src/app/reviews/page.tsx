@@ -40,7 +40,6 @@ function ReviewGate({ reviewID }: { reviewID: string }) {
     return <ReviewView reviewID={reviewID} />;
   }
 
-  // TODO: once unlocked, show the reviewer's rubric editing page instead
   if (!unlocked) {
     return (
       <AccessReviewPage
@@ -49,7 +48,15 @@ function ReviewGate({ reviewID }: { reviewID: string }) {
       />
     );
   }
-  return <ReviewView reviewID={reviewID} />;
+
+  // TODO: replace with review editing page, but only if the review is not completed
+  return (
+    <div>
+      <h1>Review editing page</h1>
+    </div>
+  ); 
+
+  // return <ReviewView reviewID={reviewID} />;
 }
 
 function ReviewView({ reviewID }: { reviewID: string }) {
